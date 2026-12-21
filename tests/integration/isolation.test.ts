@@ -1,0 +1,72 @@
+import { eq, getTableName, sql } from "drizzle-orm";
+import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
+import { beforeAll, describe, expect, it } from "vitest";
+import * as schema from "@/db/schema";
+import { withTenant, withWallet } from "@/db/with-tenant";
+import { earn } from "@/modules/loyalty/service";
+import { getCard } from "@/modules/loyalty/queries";
+import { issueRecovery } from "@/modules/customers/service";
+import { freshDb, key, makeMember, makeShop, type TestDb } from "./helpers";
+
+let db: TestDb, a: Awaited<ReturnType<typeof makeShop>>, b: typeof a, ma: Awaited<ReturnType<typeof makeMember>>, mb: typeof ma;
+const tables = Object.values(schema).filter((t) => typeof t === "object" && t && Symbol.for("drizzle:Name") in t) as PgTable[];
+const owned = tables.filter((t) => getTableConfig(t).columns.some((c) => c.name === "tenant_id"));
+
+beforeAll(async () => {
+  db = await freshDb();
+  [a, b] = [await makeShop("salon"), await makeShop("salon")];
+  [ma, mb] = [await makeMember(a.shop.id), await makeMember(b.shop.id)];
+  for (const [s, m] of [[a, ma], [b, mb]] as const) {
+    await earn(s.staff, { membershipId: m.membershipId, amountCentavos: 50_000, idempotencyKey: key() });
+    await issueRecovery(s.staff, m.membershipId);
+  }
+});
+
+describe("shop isolation", () => {
+  it("covers every shop-owned table", () => expect(owned.length).toBe(15));
+  it.each(owned.map((t) => [getTableName(t), t] as const))("%s: unfiltered read shows only own rows", async (_, t) => {
+    const col = sql<string>`tenant_id`;
+    const all = await db.select({ t: col }).from(t);
+    expect(new Set(all.map((r) => r.t)).size).toBe(2); // both shops really have rows here
+    const seen = await withTenant(a.shop.id, (tx) => tx.select({ t: col }).from(t));
+    expect(new Set(seen.map((r) => r.t))).toEqual(new Set([a.shop.id]));
+  });
+  it("locks every table", async () => {
+    const r = await db.execute<{ n: number }>(sql`select count(*)::int n from pg_tables where schemaname='public' and not rowsecurity`);
+    expect(r.rows[0]!.n).toBe(0);
+  });
+  it("sees nothing without a shop set", async () => {
+    const n = await db.transaction(async (tx) => { await tx.execute(sql`set local role konek_app`); return tx.$count(schema.memberships); });
+    expect(n).toBe(0);
+  });
+  it("can't change another shop's rows", async () => {
+    const changed = await withTenant(a.shop.id, (tx) => tx.update(schema.memberships).set({ name: "hacked" }).where(eq(schema.memberships.id, mb.membershipId)).returning());
+    expect(changed).toHaveLength(0);
+  });
+  it("can't insert rows for another shop", async () => {
+    await expect(withTenant(a.shop.id, (tx) => tx.insert(schema.rewards).values({ tenantId: b.shop.id, name: "x", cost: 1 }))).rejects.toThrow();
+  });
+  it("can't point at another shop's card", async () => {
+    await expect(withTenant(a.shop.id, (tx) => tx.insert(schema.ledgerEntries).values({ tenantId: a.shop.id, membershipId: mb.membershipId, kind: "earn", units: 1, idempotencyKey: key() }))).rejects.toThrow();
+  });
+  it("can't edit or delete history", async () => {
+    await expect(withTenant(a.shop.id, (tx) => tx.update(schema.ledgerEntries).set({ units: 999 }))).rejects.toThrow();
+    await expect(withTenant(a.shop.id, (tx) => tx.delete(schema.ledgerEntries))).rejects.toThrow();
+  });
+  it("can't upgrade its own plan", async () => {
+    await expect(withTenant(a.shop.id, (tx) => tx.update(schema.subscriptions).set({ endsAt: null }))).rejects.toThrow();
+  });
+  it("restores full access after each transaction", async () => expect(await db.$count(schema.tenants)).toBe(2));
+});
+
+describe("wallet isolation", () => {
+  it("shows a full card only to its own phone", async () => {
+    const card = await withWallet(ma.walletId, (tx) => getCard(tx, ma.membershipId));
+    expect(card).toMatchObject({ balance: 10, rewards: [{ cost: 200 }, { cost: 400 }] });
+    expect(card!.history).toHaveLength(1);
+    expect(await withWallet(ma.walletId, (tx) => getCard(tx, mb.membershipId))).toBeNull();
+  });
+  it("is read-only", async () => {
+    await expect(withWallet(ma.walletId, (tx) => tx.update(schema.balances).set({ units: 999 }))).rejects.toThrow();
+  });
+});

@@ -1,0 +1,240 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid,
+} from "drizzle-orm/pg-core";
+
+const id = () => uuid("id").primaryKey().defaultRandom();
+const at = (name: string) => timestamp(name, { withTimezone: true });
+const createdAt = () => at("created_at").notNull().defaultNow();
+const tenantId = () => uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" });
+
+/* ---------- Platform ---------- */
+
+/** Limits live in data so prices and quotas change without a deploy. null = unlimited. */
+export const plans = pgTable("plans", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  priceCentavos: integer("price_centavos").notNull(),
+  maxMembers: integer("max_members"),
+  maxBranches: integer("max_branches").notNull(),
+  sort: integer("sort").notNull().default(0),
+});
+
+export const rateLimits = pgTable("rate_limits", {
+  key: text("key").primaryKey(),
+  windowStart: at("window_start").notNull(),
+  count: integer("count").notNull(),
+});
+
+/** A wallet is one customer's phone. It is not tied to an unverified mobile number. */
+export const wallets = pgTable("wallets", { id: id(), createdAt: createdAt() });
+
+export const walletSessions = pgTable("wallet_sessions", {
+  tokenHash: text("token_hash").primaryKey(),
+  walletId: uuid("wallet_id").notNull().references(() => wallets.id, { onDelete: "cascade" }),
+  createdAt: createdAt(),
+  expiresAt: at("expires_at").notNull(),
+}, (t) => [index().on(t.walletId)]);
+
+/* ---------- Shops ---------- */
+
+export type ThemeOptions = { accent?: string; logoUrl?: string; photoUrl?: string };
+
+export const tenants = pgTable("tenants", {
+  id: id(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  shopType: text("shop_type").notNull(),
+  themeId: text("theme_id").notNull().default("karatula"),
+  themeOptions: jsonb("theme_options").$type<ThemeOptions>().notNull().default({}),
+  createdAt: createdAt(),
+});
+
+export const subscriptions = pgTable("subscriptions", {
+  tenantId: tenantId().primaryKey(),
+  planId: text("plan_id").notNull().references(() => plans.id),
+  /** After this time the shop is treated as Free. null = never ends. */
+  endsAt: at("ends_at"),
+  isTrial: boolean("is_trial").notNull().default(false),
+});
+
+/** userId is the Supabase Auth user id. */
+export const tenantUsers = pgTable("tenant_users", {
+  tenantId: tenantId(),
+  userId: uuid("user_id").notNull(),
+  role: text("role").$type<"owner" | "manager">().notNull(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.userId] }), index().on(t.userId)]);
+
+export const branches = pgTable("branches", {
+  id: id(), tenantId: tenantId(), name: text("name").notNull(), createdAt: createdAt(),
+}, (t) => [unique("branches_tenant_id_id").on(t.tenantId, t.id)]);
+
+export const staff = pgTable("staff", {
+  id: id(),
+  tenantId: tenantId(),
+  name: text("name").notNull(),
+  role: text("role").$type<"staff" | "manager">().notNull().default("staff"),
+  pinHash: text("pin_hash").notNull(),
+  failedAttempts: integer("failed_attempts").notNull().default(0),
+  lockedUntil: at("locked_until"),
+  active: boolean("active").notNull().default(true),
+}, (t) => [unique("staff_tenant_id_id").on(t.tenantId, t.id)]);
+
+export const staffDevices = pgTable("staff_devices", {
+  id: id(),
+  tenantId: tenantId(),
+  branchId: uuid("branch_id").notNull(),
+  name: text("name").notNull(),
+  /** Hash of the one-time pairing code, then of the device's own secret. */
+  tokenHash: text("token_hash").notNull().unique(),
+  pairedAt: at("paired_at"),
+  pairingExpiresAt: at("pairing_expires_at"),
+  revokedAt: at("revoked_at"),
+}, (t) => [
+  unique("staff_devices_tenant_id_id").on(t.tenantId, t.id),
+  foreignKey({ columns: [t.tenantId, t.branchId], foreignColumns: [branches.tenantId, branches.id] }),
+]);
+
+/* ---------- Customers ---------- */
+
+export const memberships = pgTable("memberships", {
+  id: id(),
+  tenantId: tenantId(),
+  walletId: uuid("wallet_id").references(() => wallets.id, { onDelete: "set null" }),
+  name: text("name").notNull(),
+  phone: text("phone").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  unique("memberships_tenant_id_id").on(t.tenantId, t.id),
+  unique("memberships_tenant_phone").on(t.tenantId, t.phone),
+  index().on(t.walletId),
+]);
+
+export const consents = pgTable("consents", {
+  id: id(),
+  tenantId: tenantId(),
+  membershipId: uuid("membership_id").notNull(),
+  kind: text("kind").$type<"privacy" | "marketing">().notNull(),
+  noticeVersion: text("notice_version").notNull(),
+  grantedAt: at("granted_at").notNull().defaultNow(),
+  withdrawnAt: at("withdrawn_at"),
+}, (t) => [
+  index().on(t.tenantId, t.membershipId),
+  foreignKey({ columns: [t.tenantId, t.membershipId], foreignColumns: [memberships.tenantId, memberships.id] }).onDelete("cascade"),
+]);
+
+export const recoveryTokens = pgTable("recovery_tokens", {
+  tokenHash: text("token_hash").primaryKey(),
+  tenantId: tenantId(),
+  membershipId: uuid("membership_id").notNull(),
+  staffId: uuid("staff_id").notNull(),
+  expiresAt: at("expires_at").notNull(),
+  usedAt: at("used_at"),
+}, (t) => [
+  foreignKey({ columns: [t.tenantId, t.membershipId], foreignColumns: [memberships.tenantId, memberships.id] }).onDelete("cascade"),
+  foreignKey({ columns: [t.tenantId, t.staffId], foreignColumns: [staff.tenantId, staff.id] }),
+]);
+
+/* ---------- Loyalty ---------- */
+
+export const programs = pgTable("programs", {
+  id: id(),
+  tenantId: tenantId(),
+  type: text("type").notNull(),
+  active: boolean("active").notNull().default(true),
+  createdAt: createdAt(),
+}, (t) => [
+  unique("programs_tenant_id_id").on(t.tenantId, t.id),
+  uniqueIndex("programs_one_active").on(t.tenantId).where(sql`${t.active}`),
+]);
+
+/** Editing a program adds a version. The highest version applies. */
+export const programVersions = pgTable("program_versions", {
+  id: id(),
+  tenantId: tenantId(),
+  programId: uuid("program_id").notNull(),
+  version: integer("version").notNull(),
+  config: jsonb("config").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  unique("program_versions_tenant_id_id").on(t.tenantId, t.id),
+  unique("program_versions_number").on(t.programId, t.version),
+  foreignKey({ columns: [t.tenantId, t.programId], foreignColumns: [programs.tenantId, programs.id] }).onDelete("cascade"),
+]);
+
+export const rewards = pgTable("rewards", {
+  id: id(),
+  tenantId: tenantId(),
+  name: text("name").notNull(),
+  details: text("details").notNull().default(""),
+  cost: integer("cost").notNull(),
+  active: boolean("active").notNull().default(true),
+}, (t) => [unique("rewards_tenant_id_id").on(t.tenantId, t.id), check("rewards_cost_positive", sql`${t.cost} > 0`)]);
+
+export const tiers = pgTable("tiers", {
+  id: id(),
+  tenantId: tenantId(),
+  name: text("name").notNull(),
+  minVisits: integer("min_visits").notNull(),
+  windowMonths: integer("window_months").notNull().default(12),
+  /** 150 = earns 1.5x */
+  multiplierPercent: integer("multiplier_percent").notNull().default(100),
+  perks: text("perks").notNull().default(""),
+}, (t) => [index().on(t.tenantId), check("tiers_multiplier_range", sql`${t.multiplierPercent} between 100 and 1000`)]);
+
+export type LedgerKind = "earn" | "redeem" | "expire" | "reverse";
+
+/** Append-only: the app role may insert and read, never update or delete. */
+export const ledgerEntries = pgTable("ledger_entries", {
+  id: id(),
+  tenantId: tenantId(),
+  membershipId: uuid("membership_id").notNull(),
+  kind: text("kind").$type<LedgerKind>().notNull(),
+  units: integer("units").notNull(),
+  quantityMilli: integer("quantity_milli"),
+  amountCentavos: integer("amount_centavos"),
+  programVersionId: uuid("program_version_id"),
+  rewardId: uuid("reward_id"),
+  reversesId: uuid("reverses_id").unique(),
+  reason: text("reason"),
+  staffId: uuid("staff_id"),
+  approvedById: uuid("approved_by_id"),
+  deviceId: uuid("device_id"),
+  branchId: uuid("branch_id"),
+  idempotencyKey: text("idempotency_key").notNull(),
+  expiresAt: at("expires_at"),
+  createdAt: createdAt(),
+}, (t) => [
+  unique("ledger_idempotency").on(t.tenantId, t.idempotencyKey),
+  unique("ledger_tenant_id_id").on(t.tenantId, t.id),
+  index("ledger_member_time").on(t.tenantId, t.membershipId, t.createdAt),
+  foreignKey({ columns: [t.tenantId, t.membershipId], foreignColumns: [memberships.tenantId, memberships.id] }),
+  foreignKey({ columns: [t.tenantId, t.programVersionId], foreignColumns: [programVersions.tenantId, programVersions.id] }),
+  foreignKey({ columns: [t.tenantId, t.rewardId], foreignColumns: [rewards.tenantId, rewards.id] }),
+  foreignKey({ columns: [t.tenantId, t.reversesId], foreignColumns: [t.tenantId, t.id] }),
+  foreignKey({ columns: [t.tenantId, t.staffId], foreignColumns: [staff.tenantId, staff.id] }),
+  foreignKey({ columns: [t.tenantId, t.approvedById], foreignColumns: [staff.tenantId, staff.id] }),
+  foreignKey({ columns: [t.tenantId, t.deviceId], foreignColumns: [staffDevices.tenantId, staffDevices.id] }),
+  foreignKey({ columns: [t.tenantId, t.branchId], foreignColumns: [branches.tenantId, branches.id] }),
+]);
+
+/** Cached ledger total. Its row lock also serialises every action on one card. */
+export const balances = pgTable("balances", {
+  membershipId: uuid("membership_id").primaryKey(),
+  tenantId: tenantId(),
+  units: integer("units").notNull().default(0),
+  lastEarnedAt: at("last_earned_at"),
+}, (t) => [
+  check("balances_not_negative", sql`${t.units} >= 0`),
+  index("balances_last_earned").on(t.tenantId, t.lastEarnedAt),
+  foreignKey({ columns: [t.tenantId, t.membershipId], foreignColumns: [memberships.tenantId, memberships.id] }).onDelete("cascade"),
+]);
+
+export const auditLogs = pgTable("audit_logs", {
+  id: id(),
+  tenantId: tenantId(),
+  actor: text("actor").notNull(),
+  action: text("action").notNull(),
+  detail: jsonb("detail").notNull().default({}),
+  createdAt: createdAt(),
+}, (t) => [index().on(t.tenantId, t.createdAt)]);

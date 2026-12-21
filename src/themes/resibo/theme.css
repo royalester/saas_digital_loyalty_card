@@ -1,0 +1,34 @@
+.resibo { background: #2447b5; }
+.resibo .scr { color: #191b20; font: 15px/1.5 var(--r-mono), ui-monospace, monospace; overflow: visible; padding: 16px 14px 22px; }
+.resibo .scr::before, .resibo .pap {
+  mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / 14px 51% repeat-x,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 14px 51% repeat-x;
+}
+.resibo .scr::before { content: ""; position: absolute; inset: 23px 9px 15px 21px; background: #f6b6c4; transform: rotate(.7deg); }
+.resibo .pap { position: relative; flex: 1; background: #f9fbfc; padding: 26px 18px 22px; display: flex; flex-direction: column; gap: 12px; }
+.resibo h2 { font: 900 30px/1 var(--r-head), sans-serif; letter-spacing: -.02em; color: var(--ac); overflow-wrap: anywhere; }
+.resibo h1 { font: 800 28px/1.1 var(--r-head), sans-serif; }
+.resibo .ln { display: flex; justify-content: space-between; gap: 10px; }
+.resibo .tot { align-items: end; }
+.resibo .tot strong { font: 900 36px/1 var(--r-head), sans-serif; }
+.resibo hr { border: 0; border-top: 2px solid var(--ac); margin: 0; width: 100%; }
+.resibo table { width: 100%; border-collapse: collapse; }
+.resibo td { padding: 6px 0; border-bottom: 1px solid #b9c5d8; }
+.resibo td:nth-child(n + 2) { text-align: right; padding-left: 10px; }
+.resibo .box { display: grid; grid-template-columns: repeat(4, 1fr); border: solid var(--ac); border-width: 1.5px 0 0 1.5px; }
+.resibo .box > div { height: 72px; border: solid var(--ac); border-width: 0 1.5px 1.5px 0; display: grid; place-items: center; color: #5f6a7a; }
+.resibo .ink { border: 3px solid #cf2338; color: #cf2338; border-radius: 50%; width: 58px; height: 58px; display: grid; place-content: center; text-align: center; font: 700 14px/1 var(--r-mono), monospace; mix-blend-mode: multiply; }
+.resibo .press { animation: r-press .5s cubic-bezier(.3, 0, .2, 1); }
+@keyframes r-press { 0% { scale: 2.1; opacity: 0; } 45% { scale: .93; opacity: 1; } 100% { scale: 1; } }
+.resibo .tear { border-top: 2px dashed #7d8898; margin: auto -18px 0; }
+.resibo .stub { display: flex; gap: 14px; align-items: center; }
+.resibo .stub b { font: 800 19px/1.2 var(--r-head), sans-serif; display: block; margin-bottom: 4px; }
+.resibo .lib { border: 6px solid #cf2338; color: #cf2338; font: 900 60px/1 var(--r-head), sans-serif; padding: 10px 14px; transform: rotate(-8deg); align-self: center; margin: 22px 0; }
+.resibo .frm { margin: 10px 0 18px; }
+.resibo .frm h1 { font-size: 24px; }
+.resibo input[type="text"], .resibo input[type="tel"] { background: none; border: 0; border-bottom: 2px solid #191b20; padding: 6px 0; color: var(--ac); font-size: 18px; }
+.resibo .btn { background: var(--ac); color: #fff; font: 800 18px/1.2 var(--r-head), sans-serif; }
+.resibo .poster { text-align: center; }
+.resibo .poster .head { font: 900 40px/1 var(--r-head), sans-serif; letter-spacing: -.02em; }
+.resibo .poster .qr { width: 250px; align-self: center; }
+.resibo .poster h1 { font-size: 24px; }

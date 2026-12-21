@@ -1,0 +1,30 @@
+.karatula { background: #f7c81e; }
+.karatula .scr { background: #fff; color: #13203f; font-family: var(--k-text), system-ui, sans-serif; }
+.karatula .big { font-family: var(--k-sign), Impact, sans-serif; font-weight: 400; margin: 0; }
+.karatula .sign { display: block; width: 100%; flex: none; }
+.karatula .pin { height: 12px; flex: none; background: linear-gradient(#fff 0 3px, #13203f 3px 9px, #fff 9px); }
+.karatula .sky { background: #58bdf0; padding: 20px 16px; flex: 1; display: grid; align-content: center; }
+.karatula .cups { display: grid; gap: 18px 6px; }
+.karatula .cups svg { width: 100%; max-height: 92px; overflow: visible; }
+.karatula .hero { width: 62%; margin: auto; overflow: visible; }
+.karatula .yel { background: #ffd52e; padding: 13px 16px; text-align: center; flex: none; }
+.karatula .yel .big { font-size: 25px; line-height: 1.1; text-wrap: balance; }
+.karatula .yel.head { padding: 28px 14px 18px; }
+.karatula .yel.head .big { font-size: 44px; line-height: 1; text-transform: uppercase; overflow-wrap: anywhere; }
+.karatula .acc { background: var(--ac); color: #fff; padding: 20px; text-align: center; }
+.karatula .acc .big { font-size: 23px; line-height: 1.15; margin-bottom: 8px; }
+.karatula .foot { display: flex; gap: 14px; align-items: center; padding: 14px 16px; flex: none; }
+.karatula .foot b { display: block; font-size: 19px; line-height: 1.2; }
+.karatula .tally { text-align: center; }
+.karatula .tally .big { font-size: 92px; line-height: 1; }
+.karatula .meter { height: 26px; border: 4px solid #13203f; background: #fff; margin: 16px 0 8px; }
+.karatula .meter i { display: block; height: 100%; background: var(--ac); transition: width .8s; }
+.karatula .frm h1 { font: 400 27px/1.1 var(--k-sign), Impact, sans-serif; }
+.karatula input[type="text"], .karatula input[type="tel"] { background: #fff; border: 3px solid #13203f; padding: 10px 12px; }
+.karatula .btn { background: #ffd52e; color: #13203f; border: 3px solid #13203f; box-shadow: 0 5px 0 #13203f; font: 400 20px/1.2 var(--k-sign), Impact, sans-serif; }
+.karatula .btn:active { transform: translateY(5px); box-shadow: none; }
+.karatula .paint { animation: k-paint .8s cubic-bezier(.6, 0, .2, 1); }
+@keyframes k-paint { from { clip-path: inset(-5% 100% -5% 0); } to { clip-path: inset(-5% -5% -5% 0); } }
+.karatula .poster { justify-items: center; gap: 18px; text-align: center; }
+.karatula .poster .big { font-size: 27px; line-height: 1.1; }
+.karatula .poster .qr { width: 250px; border: 7px solid #13203f; }

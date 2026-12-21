@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+:root { color-scheme: light; }
+body { background: #fff; color: #15171c; font-family: var(--font-ui), system-ui, sans-serif; }
+:focus-visible { outline: 3px solid #15171c; outline-offset: 3px; }
+
+/* Shared frame for customer screens. Everything visual belongs to a theme. */
+.theme { min-height: 100dvh; display: grid; justify-items: center; }
+.theme .scr { width: 100%; max-width: 430px; min-height: 100dvh; position: relative; display: flex; flex-direction: column; overflow: hidden; }
+.theme .qr { width: 132px; flex: none; }
+.theme .frm { display: grid; gap: 16px; align-content: center; }
+.theme .fld b { display: block; font-size: 15px; margin-bottom: 5px; }
+.theme input[type="text"], .theme input[type="tel"] { width: 100%; font-size: 18px; border-radius: 0; }
+.theme .ok { display: flex; gap: 12px; font-size: 15px; line-height: 1.4; padding: 4px 0; }
+.theme .ok input { flex: none; width: 24px; height: 24px; accent-color: var(--ac); }
+.theme .ok a { text-decoration: underline; }
+.theme .btn { min-height: 52px; padding: 12px 18px; text-align: center; cursor: pointer; }
+.theme .btn:disabled { opacity: .6; }
+.theme .err { background: #fff; color: #a30f1d; border: 2px solid #a30f1d; padding: 10px 12px; font-size: 16px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* The dashboard preview and printed poster reuse the customer frame at a fixed size. */
+.preview .theme, .preview .scr, .poster-page .theme, .poster-page .scr { min-height: 700px; }
+@media print {
+  @page { size: A5; margin: 0; }
+  .no-print { display: none; }
+  .poster-page .theme { print-color-adjust: exact; min-height: 0; }
+  /* A5 is 559 x 794 CSS pixels. */
+  .poster-page .scr { width: 510px; max-width: none; height: 723px; min-height: 0; zoom: 1.096; break-inside: avoid; }
+  .poster-page .qr { width: 215px !important; }
+  .poster-page .sky { padding-block: 10px; }
+}
