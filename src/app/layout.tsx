@@ -6,7 +6,8 @@ import "./globals.css";
 
 const ui = Figtree({ subsets: ["latin", "latin-ext"], variable: "--font-ui" });
 
-export const metadata: Metadata = { title: { default: brand.name, template: `%s | ${brand.name}` }, description: brand.tagline };
+// Hidden from search engines until the public launch.
+export const metadata: Metadata = { title: { default: brand.name, template: `%s | ${brand.name}` }, description: brand.tagline, robots: { index: false, follow: false } };
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

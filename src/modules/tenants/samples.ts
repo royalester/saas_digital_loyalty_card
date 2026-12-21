@@ -1,10 +1,11 @@
 import { branches } from "@/db/schema";
+import { databaseUrl } from "@/db/url";
 import { withTenant } from "@/db/with-tenant";
 import { addStaff, createPairing } from "@/modules/staff/service";
 import { createShop, findShop } from "./service";
 
 /** Sample shops have publicly known PINs, so they may only exist in the embedded local database, never beside real shops. */
-export const samplesAllowed = () => !process.env.DATABASE_URL && (process.env.NODE_ENV !== "production" || !!process.env.PGLITE_DIR);
+export const samplesAllowed = () => !databaseUrl() && (process.env.NODE_ENV !== "production" || !!process.env.PGLITE_DIR);
 
 const samples = [
   { slug: "kape-kanto", name: "Kape Kanto", shopType: "cafe" },

@@ -12,6 +12,7 @@ export default function Home() {
       <div className="flex flex-wrap gap-3">
         <Link className="bg-[#d3202b] px-5 py-3 text-lg font-bold text-white" href="/wallet">My cards</Link>
         <Link className="border-2 px-5 py-3 text-lg font-bold" href="/staff">Staff sign in</Link>
+        <Link className="border-2 px-5 py-3 text-lg font-bold" href="/dashboard">Owner sign in</Link>
         {local && <Link className="border-2 px-5 py-3 text-lg font-bold" href="/demo">Try the sample shops</Link>}
       </div>
     </main>

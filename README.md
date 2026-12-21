@@ -181,11 +181,11 @@ There is no existing code to reuse; the project folder is empty.
 
 | Phase | Status |
 |---|---|
-| 0 Foundation | Done, except connecting Vercel and Supabase (needs account login) |
+| 0 Foundation | Done. Vercel and Supabase connected, both in Singapore |
 | Design gate | Approved. Source: `design/theme-mockups.html` |
-| 1 Shops and isolation | Database, isolation, shop templates and dashboard done. Real owner sign-up needs Supabase |
+| 1 Shops and isolation | Done. Owners sign up with an invite code during the pilot. Password reset needs an email service |
 | 2 Loyalty engine | Rules, ledger, rewards, levels and the owner's editor done |
-| 3 Customer and staff | Join, wallet, live card, PIN, scanner, earn, redeem, undo and card transfer done. Real-phone testing to do |
+| 3 Customer and staff | Join, wallet, live card, PIN, scanner, earn, redeem, undo and card transfer done. Test version online at https://konekplus-loyalty.vercel.app. Real-phone testing to do |
 | 4 Owner tools | Overview, customers, win-back texts, team, phones, card design and poster done. Photo upload and CSV export to do |
 | 5-6 | Not started |
 
@@ -201,4 +201,6 @@ Then open http://localhost:3000/demo to try the three sample shops as a customer
 
 `.env.local` needs `APP_SECRET` (see `.env.example`). Without `DATABASE_URL`, the app uses a local database in `.data/`. Phone cameras only work over HTTPS, so test scanning on a real phone after the first deploy.
 
-Checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:e2e`.
+Checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:e2e` (after `pnpm build`).
+
+Online checks, which remove everything they create: `pnpm db:check:live` (safety rules on the real database) and `pnpm check:site` (the whole flow on the live website). Both need `.env.supabase.local`; `check:site` also reads the invite code from `.data/invite-code.txt`.

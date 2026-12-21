@@ -1,0 +1,7 @@
+.env*
+.data
+.git
+design
+tests
+test-results
+playwright-report
