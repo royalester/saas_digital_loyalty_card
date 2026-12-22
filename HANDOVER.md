@@ -17,7 +17,7 @@ The app works end to end for customers, staff, owners and the admin. A test vers
 
 | # | Service | Why it's needed | Status | What to do |
 |---|---|---|---|---|
-| 1 | **Email sender** (for example Resend or another SMTP service) | Owner "Forgot password". Supabase's built-in sender is for testing only and sends very few emails per hour. | Not connected, and the "Forgot password" screen isn't built yet | Create an account, verify your domain, enter the SMTP details in Supabase → Authentication → Emails, then add the "Forgot password" screen to the owner sign-in page. Until then, an owner who forgets their password needs you to reset it in Supabase. |
+| 1 | **Email sender** (for example Resend or another SMTP service) | Owner "Forgot password" emails. Supabase's built-in sender is for testing only and sends very few emails per hour. | The "Forgot password" screens are built (`/dashboard/forgot`, `/dashboard/reset`). The email service isn't connected. | Create an account, verify your domain, then enter the SMTP details in Supabase → Authentication → Emails. Also do the two Supabase steps under "Password reset setup" below. |
 | 2 | **Your own domain** (for example `konekplus.ph`) | A trustworthy address for customers, and the address inside every QR poster | Not bought | Buy the domain, add it in Vercel → Project → Domains, set `APP_URL` to the new address in Vercel, then redeploy. **Do this before printing posters for real shops**, because printed QR codes keep the old address. |
 | 3 | **Error monitoring** (for example Sentry, from the Vercel Marketplace) | So you hear about crashes before shop owners do | Not connected | Install it through the Vercel Marketplace. It needs a small code setup. |
 | 4 | **Paid hosting plans** | Vercel's free plan doesn't allow commercial use. Supabase's free plan pauses inactive projects and has no daily backups. | Free plans | Before launch, upgrade to Vercel Pro and Supabase Pro. Check current prices first. |
@@ -25,6 +25,15 @@ The app works end to end for customers, staff, owners and the admin. A test vers
 | 6 | **GitHub → Vercel auto-deploy** | Each push to `main` then goes live by itself | Deploys are run by hand (`vercel deploy --prod`) | In Vercel → Project → Settings → Git, connect `royalester/saas_digital_loyalty_card`. |
 | 7 | **Online payments** (PayMongo or Xendit) | Owners paying by card or GCash without manual checking | Not built on purpose; manual GCash/bank approval is the first version | Add later, when manual approval becomes too much work. The billing code keeps payment handling in one place, so a new provider can be added there. |
 | 8 | **SMS sending** (for example Semaphore) | Sending offers without the owner's own phone | Not built on purpose. Win-back texts open the owner's own phone, so there is no SMS cost | Add later if owners ask for it. Only customers who agreed to offers can be texted. |
+
+## Password reset setup (in Supabase, no code needed)
+
+Owners tap **Forgot your password?** on the sign-in page, type their email and get a link. The link opens a page where they choose a new password. Admin accounts are never reset by email; reset those by hand in Supabase.
+
+1. **Allow the link address.** In Supabase → Authentication → URL Configuration, set Site URL to the site address and add `https://konekplus-loyalty.vercel.app/**` under Redirect URLs. Add your own domain too once you have one. Without this, the email link goes to the wrong page.
+2. **Recommended: make the link work on any device.** With Supabase's standard email, the link only works in the same browser where the owner asked for it. To make it work anywhere, for example asked on a computer and opened on a phone, go to Supabase → Authentication → Emails → Reset Password and change the link to:
+   `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=recovery`
+   The app handles both kinds of link.
 
 ## Settings to fill in (no code needed)
 

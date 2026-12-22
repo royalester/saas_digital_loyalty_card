@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Tour } from "@/components/tour/tour";
-import { Stat } from "@/components/ui/empty";
+import { Notice, Stat } from "@/components/ui/empty";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { PageHead } from "@/components/ui/shell";
 import { dates, getT } from "@/i18n/server";
@@ -10,10 +10,10 @@ import { overview } from "@/modules/reports/queries";
 
 type Recent = Awaited<ReturnType<typeof overview>>["recent"][number];
 
-export default async function Overview() {
+export default async function Overview({ searchParams }: { searchParams: Promise<{ reset?: string }> }) {
   const owner = await requireOwner();
   const { tenantId, shop } = owner;
-  const [t, d, o, crew] = await Promise.all([getT(), dates(), overview(tenantId), team(owner)]);
+  const [t, d, o, crew, q] = await Promise.all([getT(), dates(), overview(tenantId), team(owner), searchParams]);
   const h = t.owner.home;
   const describe = (r: Recent) => (r.kind === "earn" ? h.earned(r.units) : r.kind === "redeem" ? h.claimed(r.reward) : r.kind === "expire" ? h.expired(-r.units) : h.reversed(r.reason));
   const quick: [string, IconName, string, boolean?][] = [
@@ -27,6 +27,7 @@ export default async function Overview() {
   return (
     <div className="grid gap-9">
       <PageHead title={h.title} />
+      {q.reset === "1" && <Notice ok>{t.owner.account.resetDone}</Notice>}
       {steps.some((done) => !done) && (
         <section className="grid gap-3 border-2 border-[#15171c] p-5">
           <h2 className="text-2xl font-extrabold">{h.startTitle}</h2>

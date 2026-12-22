@@ -265,10 +265,37 @@ test("no serious accessibility problems on any screen", async ({ browser }) => {
   };
   const visitor = await newPage(browser);
   await join(visitor, "Ligaya Dela Cruz", "09175550315");
-  await scan(visitor, ["/", "/help", "/s/salon-amihan", "/wallet", visitor.url().split("?")[0]!, "/nope"]);
+  await scan(visitor, ["/", "/help", "/s/salon-amihan", "/wallet", visitor.url().split("?")[0]!, "/nope", "/dashboard/reset", "/dashboard/reset?code=sample"]);
   await scan(await owner(browser), ["/dashboard", "/dashboard/customers", "/dashboard/rewards", "/dashboard/design", "/dashboard/team", "/dashboard/billing"]);
   await scan(await boss(browser), ["/admin", "/admin/shops", "/admin/payments", "/admin/log", "/admin/settings"]);
   const staff = await counter(browser);
   await scan(staff, ["/staff"]);
   expect(problems).toEqual([]);
+});
+
+test("forgot password: broken links explain what to do, and the new password is checked first", async ({ browser }) => {
+  const p = await newPage(browser);
+  // Locally there are no real accounts, so the page points to the sample shops.
+  await p.goto("/dashboard/forgot");
+  await expect(p.getByRole("heading", { name: "Reset your password" })).toBeVisible();
+  await expect(p.getByRole("link", { name: "Open a sample shop as its owner" })).toBeVisible();
+  // A link with nothing in it, or one Supabase marked as expired, says so and offers a new one.
+  for (const path of ["/dashboard/reset", "/dashboard/reset?error=access_denied&error_code=otp_expired", "/dashboard/reset?token_hash=abc&type=signup"]) {
+    await p.goto(path);
+    await expect(p.getByRole("heading", { name: "This link doesn't work" })).toBeVisible();
+    await p.getByRole("link", { name: "Ask for a new link" }).click();
+    await p.waitForURL(/\/dashboard\/forgot$/);
+  }
+  // A link with a code shows the form; mismatched passwords are caught before the link is used up.
+  await p.goto("/dashboard/reset?code=sample");
+  await expect(p.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
+  await p.getByLabel("New password").fill("a-long-password-1");
+  await p.getByLabel("Type it again").fill("a-long-password-2");
+  await p.getByRole("button", { name: "Save new password" }).click();
+  await expect(p.locator("p[role=alert]")).toHaveText("The two passwords don't match.");
+  expect(await tooWide(p, 1280)).toEqual([]);
+  // Same in Filipino.
+  await p.context().addCookies([{ name: "lang", value: "fil", url: p.url() }]);
+  await p.goto("/dashboard/reset");
+  await expect(p.getByRole("heading", { name: "Hindi gumagana ang link na ito" })).toBeVisible();
 });
