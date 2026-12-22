@@ -51,7 +51,7 @@ try {
   ok("history can't be edited");
 
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL!, anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-  for (const t of ["memberships", "staff", "tenants", "wallet_sessions", "ledger_entries", "plans", "shop_images"]) {
+  for (const t of ["memberships", "staff", "tenants", "wallet_sessions", "ledger_entries", "plans", "shop_images", "payment_submissions", "platform_admins", "platform_settings", "admin_log"]) {
     const r = await fetch(`${base}/rest/v1/${t}?select=*&limit=1`, { headers: { apikey: anon, Authorization: `Bearer ${anon}` } });
     const body = await r.text();
     assert(!r.ok || body === "[]", `${t} is readable from the public API`);

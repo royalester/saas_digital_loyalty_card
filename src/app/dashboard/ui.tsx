@@ -6,7 +6,7 @@ import type { Result } from "@/lib/action";
 import type { FormState } from "./actions";
 import { solid } from "./styles";
 
-const tabs = [["", "Overview"], ["/rewards", "Rewards"], ["/design", "Card design"], ["/customers", "Customers"], ["/team", "Team"]] as const;
+const tabs = [["", "Overview"], ["/rewards", "Rewards"], ["/design", "Card design"], ["/customers", "Customers"], ["/team", "Team"], ["/billing", "Plan"]] as const;
 export function Tabs() {
   const path = usePathname();
   return (

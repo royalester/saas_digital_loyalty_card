@@ -3,7 +3,8 @@ import type { Tx } from "@/db/client";
 import { branches, memberships, plans, subscriptions } from "@/db/schema";
 import { AppError } from "@/lib/errors";
 
-const GRACE_MS = 7 * 86_400_000;
+export const GRACE_DAYS = 7;
+const GRACE_MS = GRACE_DAYS * 86_400_000;
 
 /** The only place that decides what a shop's plan allows. */
 export async function getEntitlements(tx: Tx, tenantId: string, now = new Date()) {

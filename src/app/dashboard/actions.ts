@@ -6,6 +6,7 @@ import { run, type Result } from "@/lib/action";
 import { requireOwner, signOutOwner } from "@/lib/owner-session";
 import { AppError } from "@/lib/errors";
 import { limit } from "@/lib/rate-limit";
+import * as billing from "@/modules/billing/service";
 import * as media from "@/modules/media/service";
 import * as owners from "@/modules/owners/service";
 import { addStaff, createPairing, revokeDevice } from "@/modules/staff/service";
@@ -58,3 +59,11 @@ export async function uploadImage(kind: string, f: FormData): Promise<Result<str
   return r;
 }
 export const removeImage = async (kind: string) => save("Removed.", (o) => media.removeShopImage(o, imageKind.parse(kind)));
+
+export async function sendPayment(_: FormState, f: FormData): Promise<FormState> {
+  return save("Thanks! We'll check your payment, usually within a day. Your plan updates here once it's approved.", async (o) => {
+    await limit("payment", o.tenantId, 10, 3600);
+    const proof = f.get("proof");
+    await billing.submitPayment(o, Object.fromEntries(f), proof instanceof File ? new Uint8Array(await proof.arrayBuffer()) : new Uint8Array());
+  });
+}

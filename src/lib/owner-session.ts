@@ -38,7 +38,7 @@ export async function signOutOwner() {
 export async function requireUser(): Promise<string> {
   return (await currentUserId()) ?? redirect("/dashboard/sign-in");
 }
-export const requireOwner = cache(async (): Promise<Owner & { shop: { name: string; slug: string } }> => {
+export const requireOwner = cache(async (): Promise<Owner & { shop: { name: string; slug: string; suspendedAt: Date | null; suspendReason: string | null } }> => {
   const userId = await requireUser();
   const [shop] = await shopsOf(userId);
   if (!shop) redirect("/dashboard/new");

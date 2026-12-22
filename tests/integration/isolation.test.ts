@@ -7,26 +7,30 @@ import { withTenant, withWallet } from "@/db/with-tenant";
 import { earn } from "@/modules/loyalty/service";
 import { getCard } from "@/modules/loyalty/queries";
 import { issueRecovery } from "@/modules/customers/service";
+import { submitPayment } from "@/modules/billing/service";
 import { setShopImage } from "@/modules/media/service";
 import { freshDb, key, makeMember, makeShop, type TestDb } from "./helpers";
 
 let db: TestDb, a: Awaited<ReturnType<typeof makeShop>>, b: typeof a, ma: Awaited<ReturnType<typeof makeMember>>, mb: typeof ma;
 const tables = Object.values(schema).filter((t) => typeof t === "object" && t && Symbol.for("drizzle:Name") in t) as PgTable[];
-const owned = tables.filter((t) => getTableConfig(t).columns.some((c) => c.name === "tenant_id"));
+// admin_log names a shop but belongs to the platform: shops can't read it at all (tested below).
+const owned = tables.filter((t) => getTableConfig(t).columns.some((c) => c.name === "tenant_id") && getTableName(t) !== "admin_log");
 
 beforeAll(async () => {
   db = await freshDb();
+  await db.insert(schema.platformSettings).values({ key: "payment", value: { gcashName: "K", gcashNumber: "0917" } });
   [a, b] = [await makeShop("salon"), await makeShop("salon")];
   [ma, mb] = [await makeMember(a.shop.id), await makeMember(b.shop.id)];
   for (const [s, m] of [[a, ma], [b, mb]] as const) {
     await earn(s.staff, { membershipId: m.membershipId, amountCentavos: 50_000, idempotencyKey: key() });
     await issueRecovery(s.staff, m.membershipId);
+    await submitPayment({ tenantId: s.shop.id, userId: crypto.randomUUID() }, { planId: "pro", months: "1", method: "gcash", reference: "REF" + s.shop.id.slice(0, 8) }, await sharp({ create: { width: 8, height: 8, channels: 3, background: "#fff" } }).png().toBuffer());
     await setShopImage({ tenantId: s.shop.id, userId: crypto.randomUUID() }, "logo", await sharp({ create: { width: 8, height: 8, channels: 3, background: "#fff" } }).png().toBuffer());
   }
 });
 
 describe("shop isolation", () => {
-  it("covers every shop-owned table", () => expect(owned.length).toBe(16));
+  it("covers every shop-owned table", () => expect(owned.length).toBe(17));
   it.each(owned.map((t) => [getTableName(t), t] as const))("%s: unfiltered read shows only own rows", async (_, t) => {
     const col = sql<string>`tenant_id`;
     const all = await db.select({ t: col }).from(t);
@@ -37,6 +41,10 @@ describe("shop isolation", () => {
   it("locks every table", async () => {
     const r = await db.execute<{ n: number }>(sql`select count(*)::int n from pg_tables where schemaname='public' and not rowsecurity`);
     expect(r.rows[0]!.n).toBe(0);
+  });
+  it.each(["admin_log", "platform_admins", "platform_settings"])("keeps %s away from shops and customers", async (table) => {
+    for (const role of ["konek_app", "konek_wallet"])
+      await expect(db.transaction(async (tx) => { await tx.execute(sql.raw(`set local role ${role}`)); await tx.execute(sql.raw(`select * from ${table}`)); })).rejects.toThrow();
   });
   it("sees nothing without a shop set", async () => {
     const n = await db.transaction(async (tx) => { await tx.execute(sql`set local role konek_app`); return tx.$count(schema.memberships); });

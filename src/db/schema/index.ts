@@ -21,6 +21,30 @@ export const plans = pgTable("plans", {
   sort: integer("sort").notNull().default(0),
 });
 
+/** Konek+ staff who run the platform. They also need a second sign-in step (authenticator app). */
+export const platformAdmins = pgTable("platform_admins", {
+  userId: uuid("user_id").primaryKey(),
+  email: text("email").notNull(),
+  createdAt: createdAt(),
+});
+
+/** Settings an admin can change without a deploy, such as where shops send payments. */
+export const platformSettings = pgTable("platform_settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+  updatedAt: at("updated_at").notNull().defaultNow(),
+});
+
+/** Every admin action, with who did it and why. Kept apart from shop logs, since some actions involve no shop. */
+export const adminLog = pgTable("admin_log", {
+  id: id(),
+  adminUserId: uuid("admin_user_id").notNull(),
+  action: text("action").notNull(),
+  tenantId: uuid("tenant_id").references(() => tenants.id, { onDelete: "set null" }),
+  detail: jsonb("detail").notNull().default({}),
+  createdAt: createdAt(),
+}, (t) => [index().on(t.createdAt), index().on(t.tenantId, t.createdAt)]);
+
 export const rateLimits = pgTable("rate_limits", {
   key: text("key").primaryKey(),
   windowStart: at("window_start").notNull(),
@@ -48,6 +72,9 @@ export const tenants = pgTable("tenants", {
   shopType: text("shop_type").notNull(),
   themeId: text("theme_id").notNull().default("karatula"),
   themeOptions: jsonb("theme_options").$type<ThemeOptions>().notNull().default({}),
+  /** Set by Konek+ admins. Cards stay visible; staff actions and new sign-ups stop. */
+  suspendedAt: at("suspended_at"),
+  suspendReason: text("suspend_reason"),
   createdAt: createdAt(),
 });
 
@@ -61,6 +88,37 @@ export const shopImages = pgTable("shop_images", {
   height: integer("height").notNull(),
   createdAt: createdAt(),
 }, (t) => [index().on(t.tenantId, t.kind), check("kind", sql`${t.kind} in ('logo', 'photo')`)]);
+
+/** An owner's GCash or bank transfer, waiting for an admin to check it. Approving it extends the plan once. */
+export const paymentSubmissions = pgTable("payment_submissions", {
+  id: id(),
+  tenantId: tenantId(),
+  planId: text("plan_id").notNull().references(() => plans.id),
+  months: integer("months").notNull(),
+  /** Worked out from the price list when submitted, never typed by the owner. */
+  amountCentavos: integer("amount_centavos").notNull(),
+  method: text("method", { enum: ["gcash", "bank"] }).notNull(),
+  reference: text("reference").notNull(),
+  /** The reference with spaces and dashes removed, used to catch the same receipt sent twice. */
+  referenceKey: text("reference_key").notNull(),
+  /** Screenshot of the receipt, re-saved as WebP. Only admins can open it. */
+  proof: bytes("proof").notNull(),
+  status: text("status", { enum: ["pending", "approved", "rejected"] }).notNull().default("pending"),
+  note: text("note"),
+  submittedBy: uuid("submitted_by").notNull(),
+  reviewedBy: uuid("reviewed_by"),
+  reviewedAt: at("reviewed_at"),
+  /** The plan's new end date, saved when approved. */
+  periodEndsAt: at("period_ends_at"),
+  createdAt: createdAt(),
+}, (t) => [
+  index().on(t.tenantId, t.createdAt),
+  index().on(t.status, t.createdAt),
+  uniqueIndex("payment_reference_once").on(t.referenceKey).where(sql`${t.status} <> 'rejected'`),
+  check("payment_months", sql`${t.months} in (1, 3, 6, 12)`),
+  check("payment_status", sql`${t.status} in ('pending', 'approved', 'rejected')`),
+  check("payment_method", sql`${t.method} in ('gcash', 'bank')`),
+]);
 
 export const subscriptions = pgTable("subscriptions", {
   tenantId: tenantId().primaryKey(),

@@ -20,4 +20,4 @@ export async function proxy(request: NextRequest) {
   await supabase.auth.getClaims();
   return response;
 }
-export const config = { matcher: "/dashboard/:path*" };
+export const config = { matcher: ["/dashboard/:path*", "/admin/:path*"] };

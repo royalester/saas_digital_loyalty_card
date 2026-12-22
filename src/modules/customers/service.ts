@@ -1,7 +1,7 @@
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { systemDb } from "@/db/client";
-import { balances, consents, memberships, recoveryTokens, wallets, walletSessions } from "@/db/schema";
+import { balances, consents, memberships, recoveryTokens, wallets, walletSessions, tenants } from "@/db/schema";
 import { withTenant } from "@/db/with-tenant";
 import { AppError } from "@/lib/errors";
 import { normalizePhone } from "@/lib/phone";
@@ -49,6 +49,8 @@ export async function joinShop(tenantId: string, walletId: string, raw: z.input<
     const [taken] = await tx.select({ id: memberships.id }).from(memberships)
       .where(and(eq(memberships.tenantId, tenantId), eq(memberships.phone, phone)));
     if (taken) return { status: "needs_recovery" as const };
+    const [shop] = await tx.select({ suspendedAt: tenants.suspendedAt }).from(tenants).where(eq(tenants.id, tenantId));
+    if (shop?.suspendedAt) throw new AppError("shop_paused", "This shop isn't giving out new cards right now.");
     await assertCanAddMember(tx, tenantId);
     const [m] = await tx.insert(memberships).values({ tenantId, walletId, name: input.name, phone })
       .onConflictDoNothing({ target: [memberships.tenantId, memberships.phone] }).returning({ id: memberships.id });

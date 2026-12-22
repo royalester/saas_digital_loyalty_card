@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { templateFor } from "@/config/shop-templates";
 import { ensureSamples, samplesAllowed } from "@/modules/tenants/samples";
 import { getTheme } from "@/themes/registry";
-import { openCounter, openDashboard } from "./actions";
+import { openAdmin, openCounter, openDashboard } from "./actions";
 
 export const metadata: Metadata = { title: "Try it" };
 
@@ -33,6 +33,7 @@ export default async function DemoPage() {
           </li>
         ))}
       </ul>
+      <form action={openAdmin} className="mt-6 flex flex-wrap items-center gap-3 border-2 p-4"><span className="flex-1"><b className="text-xl">Konek+ admin panel</b><br />Manage shops, payments and settings. Online, this needs your admin account and an authenticator code.</span><button className="cursor-pointer bg-[#2447b5] px-4 py-3 font-bold text-white">Open admin panel</button></form>
       <p className="mt-4">This page only exists on your computer. Connecting as staff at another shop replaces the current one.</p>
     </main>
   );

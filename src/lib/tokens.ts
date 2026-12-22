@@ -81,3 +81,13 @@ export async function checkPin(pin: string, stored: string) {
   const b = await derive(pin, salt);
   return a.length === b.length && timingSafeEqual(a, b);
 }
+
+/** Local version only: the sample admin. Online, admins sign in through Supabase with a second step. */
+export const signAdmin = (userId: string) => sign("admin", { u: userId }, 8 * 3600);
+export async function readAdmin(token: string): Promise<string | null> {
+  try {
+    return (await verify("admin", token)).u ?? null;
+  } catch {
+    return null;
+  }
+}

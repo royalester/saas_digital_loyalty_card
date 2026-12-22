@@ -18,7 +18,7 @@ const count = (min: number, max: number, label: string) => z.coerce.number(`${la
 /** Every shop this person may manage. Checked on each request, so removing someone works at once. */
 export async function shopsOf(userId: string) {
   const db = await systemDb();
-  return db.select({ id: tenants.id, name: tenants.name, slug: tenants.slug }).from(tenantUsers).innerJoin(tenants, eq(tenants.id, tenantUsers.tenantId)).where(eq(tenantUsers.userId, userId)).orderBy(tenants.name);
+  return db.select({ id: tenants.id, name: tenants.name, slug: tenants.slug, suspendedAt: tenants.suspendedAt, suspendReason: tenants.suspendReason }).from(tenantUsers).innerJoin(tenants, eq(tenants.id, tenantUsers.tenantId)).where(eq(tenantUsers.userId, userId)).orderBy(tenants.name);
 }
 
 const programForm = z.object({

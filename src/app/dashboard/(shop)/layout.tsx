@@ -15,6 +15,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
         <form action={signOut}><button className="min-h-11 cursor-pointer font-bold underline">Sign out</button></form>
       </header>
       <div className="mb-7 mt-3 border-b-2"><Tabs /></div>
+      {shop.suspendedAt && <p role="alert" className="mb-7 border-2 border-[#a30f1d] p-4 font-bold text-[#a30f1d]">Konek+ has paused this shop{shop.suspendReason ? `: ${shop.suspendReason}` : ""}. Customers can still see their cards, but staff can&apos;t add stamps and new customers can&apos;t join. Please contact Konek+.</p>}
       <main>{children}</main>
     </div>
   );

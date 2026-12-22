@@ -136,6 +136,22 @@ try {
   const [file] = await Promise.all([owner.waitForEvent("download"), owner.getByRole("link", { name: "Download CSV" }).click()]);
   assert.match(readFileSync((await file.path())!, "utf8"), /\r\nCheck,0917 555 0100,1,\d{4}-\d\d-\d\d,\d{4}-\d\d-\d\d,No\r\n$/);
   ok("customer list downloads as CSV");
+  await owner.goto("/dashboard/billing");
+  await expect(owner.getByRole("heading", { name: /free trial until/ })).toBeVisible();
+  ok("Plan page shows the trial");
+
+  // The admin panel: locked when signed out, and a shop owner's password doesn't open it.
+  const outsider = await open();
+  await outsider.goto("/admin");
+  await outsider.waitForURL(/\/admin\/sign-in/);
+  assert.equal((await outsider.request.get("/admin/proof/00000000-0000-4000-8000-000000000000")).status(), 404);
+  await outsider.getByLabel("Email").fill(email);
+  await outsider.getByLabel("Password").fill(password);
+  await outsider.getByRole("button", { name: "Continue" }).click();
+  await expect(outsider.getByText("don't match an admin account")).toBeVisible({ timeout: 20_000 });
+  await outsider.goto("/admin/shops");
+  await outsider.waitForURL(/\/admin\/sign-in/);
+  ok("admin panel refuses signed-out visitors and shop owners");
   assert.deepEqual(errors, []);
 } catch (e) {
   console.error("  FAILED:", e instanceof Error ? e.message.split("\n")[0] : e, errors);

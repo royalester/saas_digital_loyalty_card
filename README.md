@@ -187,7 +187,12 @@ There is no existing code to reuse; the project folder is empty.
 | 2 Loyalty engine | Rules, ledger, rewards, levels and the owner's editor done |
 | 3 Customer and staff | Join, wallet, live card, PIN, scanner, earn, redeem, undo and card transfer done. Test version online at https://konekplus-loyalty.vercel.app. Real-phone testing to do |
 | 4 Owner tools | Overview, customers, win-back texts, team, phones, card design, logo and photo upload, poster and CSV export done |
-| 5-6 | Not started |
+| 5 Billing and admin | Admin panel at `/admin` (shops, pause, plan changes, staff help, owner accounts, logged customer lookup, payments, settings, admin log) and owner Plan page with GCash/bank proof upload done. Your payment details still to be entered in admin Settings |
+| 6 Launch | Not started |
+
+## Admin accounts
+
+Online, run `pnpm admin:add you@example.com` once. A new account gets a random password shown only in your terminal. Sign in at `/admin/sign-in`; the first time, you set up an authenticator app (Google or Microsoft Authenticator), which is then asked for at every sign-in. Customer names and numbers are never listed in bulk for admins: one customer can be looked up for a support case, with a reason that goes in the admin log.
 
 ## Run it on your computer
 
@@ -197,7 +202,7 @@ pnpm db:migrate
 pnpm dev
 ```
 
-Then open http://localhost:3000/demo to try the three sample shops as a customer, staff or owner. That page exists only on your computer.
+Then open http://localhost:3000/demo to try the three sample shops as a customer, staff or owner, or open the admin panel. That page exists only on your computer.
 
 `.env.local` needs `APP_SECRET` (see `.env.example`). Without `DATABASE_URL`, the app uses a local database in `.data/`. Phone cameras only work over HTTPS, so test scanning on a real phone after the first deploy.
 

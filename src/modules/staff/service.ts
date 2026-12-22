@@ -1,6 +1,6 @@
 import { and, eq, gt, isNotNull, isNull } from "drizzle-orm";
 import { systemDb, type Tx } from "@/db/client";
-import { staff, staffDevices } from "@/db/schema";
+import { staff, staffDevices, tenants } from "@/db/schema";
 import { withTenant } from "@/db/with-tenant";
 import { AppError } from "@/lib/errors";
 import { checkPin, hashPin, hashSecret, newSecret } from "@/lib/tokens";
@@ -71,10 +71,12 @@ export async function verifyPin(tenantId: string, staffId: string, pin: string) 
 
 /** Checked on every action, so removing a person or device takes effect at once. */
 export async function requireStaff(tx: Tx, actor: Actor) {
-  const [row] = await tx.select({ role: staff.role, name: staff.name, branchId: staffDevices.branchId }).from(staff)
+  const [row] = await tx.select({ role: staff.role, name: staff.name, branchId: staffDevices.branchId, suspendedAt: tenants.suspendedAt }).from(staff)
     .innerJoin(staffDevices, and(eq(staffDevices.tenantId, staff.tenantId), eq(staffDevices.id, actor.deviceId), isNull(staffDevices.revokedAt)))
+    .innerJoin(tenants, eq(tenants.id, staff.tenantId))
     .where(and(eq(staff.tenantId, actor.tenantId), eq(staff.id, actor.staffId), eq(staff.active, true)));
   if (!row) throw new AppError("staff_signed_out", "Please sign in again.");
+  if (row.suspendedAt) throw new AppError("shop_paused", "This shop is paused by Konek+. The owner can contact Konek+ to sort it out.");
   return row;
 }
 export async function requireManager(tx: Tx, tenantId: string, staffId: string) {
