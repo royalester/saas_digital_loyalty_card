@@ -19,8 +19,11 @@ const browser = await chromium.launch({ channel: "chrome" });
 const ok = (t: string) => console.log("  ok  " + t);
 const errors: string[] = [];
 const pages: import("@playwright/test").Page[] = [];
-const open = async () => {
-  const p = await (await browser.newContext({ baseURL: base, viewport: { width: 412, height: 900 } })).newPage();
+/** Phones are 412 px wide; the owner uses a computer, so every menu item shows. Tours are switched off. */
+const open = async (width = 412) => {
+  const context = await browser.newContext({ baseURL: base, viewport: { width, height: 900 } });
+  await context.addInitScript(() => { try { for (const r of ["customer", "staff", "owner", "admin"]) localStorage.setItem(`konek-tour-${r}`, "done"); } catch { /* no storage on blank pages */ } });
+  const p = await context.newPage();
   p.setDefaultTimeout(20_000);
   pages.push(p);
   p.on("pageerror", (e) => errors.push(e.message));
@@ -30,7 +33,7 @@ try {
   const settings = await (await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY! } })).json();
   console.log(`  info  Supabase: public sign-up ${settings.disable_signup ? "off" : "ON"}, email confirmation ${settings.mailer_autoconfirm ? "NOT required" : "required"}`);
 
-  const owner = await open();
+  const owner = await open(1280);
   await owner.goto("/dashboard/sign-up");
   const signUp = async (code: string) => {
     await owner.getByLabel("Invite code").fill(code);
@@ -49,7 +52,7 @@ try {
   await owner.waitForURL(/\/dashboard\/team/);
   ok("shop opened");
 
-  for (const tab of ["Overview", "Rewards", "Card design", "Customers", "Team"]) {
+  for (const tab of ["Home", "Rewards", "Card design", "Customers", "Team", "Plan"]) {
     await owner.getByRole("link", { name: tab, exact: true }).click();
     await expect(owner.getByRole("link", { name: tab, exact: true })).toHaveAttribute("aria-current", "page");
     await expect(owner.getByText("couldn't find that page")).toHaveCount(0);
@@ -123,15 +126,30 @@ try {
   await staff.getByRole("button", { name: "Connect this phone" }).click();
   await staff.getByRole("button", { name: "Bea" }).click();
   for (const d of "9876") await staff.getByRole("button", { name: d, exact: true }).click();
-  await staff.getByLabel("Customer's mobile number").fill("09175550100");
-  await staff.getByRole("button", { name: "Find" }).click();
+  await staff.getByRole("combobox", { name: "Find a customer" }).fill("0100");
+  await expect(staff.getByRole("option", { name: /Check/ })).toContainText("0100", { timeout: 20_000 });
+  await expect(staff.getByRole("option", { name: /Check/ })).not.toContainText("555");
+  ok("staff search finds the customer and shows only the last 4 digits");
+  await staff.getByRole("option", { name: /Check/ }).click();
   await expect(staff.getByTestId("balance")).toHaveText("0", { timeout: 20_000 });
   const t0 = performance.now();
   await staff.getByRole("button", { name: /^Add (stamp|points)$/ }).click();
-  await expect(staff.getByTestId("balance")).toHaveText("1", { timeout: 20_000 });
+  await expect(staff.getByRole("heading", { name: "Done!" })).toBeVisible({ timeout: 20_000 });
+  await expect(staff.getByTestId("balance")).toHaveText("1");
   ok(`staff added a stamp in ${Math.round(performance.now() - t0)} ms`);
-  await expect(customer.locator("[aria-live=polite]")).toContainText("1 ", { timeout: 20_000 });
+  await expect(customer.getByTestId("balance-live")).toContainText("1 ", { timeout: 20_000 });
   ok("the customer's card updated by itself");
+  await customer.getByTestId("lang-switch").click();
+  await expect(customer.locator("html")).toHaveAttribute("lang", "fil");
+  await expect(customer.getByRole("link", { name: "Mga card ko" })).toBeVisible();
+  await customer.getByTestId("lang-switch").click();
+  await expect(customer.locator("html")).toHaveAttribute("lang", "en");
+  ok("the language switch changes the card to Filipino and back");
+  await owner.goto("/dashboard/customers");
+  await owner.getByRole("link", { name: /Check/ }).first().click();
+  await expect(owner.getByRole("heading", { name: "Check" })).toBeVisible();
+  await expect(owner.getByText("0917 555 0100")).toBeVisible();
+  ok("the owner's customer page opens with the full number");
   await owner.goto("/dashboard/customers");
   const [file] = await Promise.all([owner.waitForEvent("download"), owner.getByRole("link", { name: "Download CSV" }).click()]);
   assert.match(readFileSync((await file.path())!, "utf8"), /\r\nCheck,0917 555 0100,1,\d{4}-\d\d-\d\d,\d{4}-\d\d-\d\d,No\r\n$/);

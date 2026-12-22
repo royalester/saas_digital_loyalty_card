@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { useT } from "@/i18n/client";
 
 export function Scanner({ onCode }: { onCode: (text: string) => void }) {
+  const t = useT();
   const video = useRef<HTMLVideoElement>(null);
   const [problem, setProblem] = useState(false);
   const handler = useRef(onCode);
@@ -32,7 +34,7 @@ export function Scanner({ onCode }: { onCode: (text: string) => void }) {
   return (
     <div className="relative aspect-square w-full overflow-hidden bg-[#15171c]">
       <video ref={video} className="size-full object-cover" muted playsInline />
-      {problem && <p className="absolute inset-0 grid place-content-center p-6 text-center text-lg text-white">The camera is not available. Allow camera access in the browser, or search by mobile number below.</p>}
+      {problem && <p className="absolute inset-0 grid place-content-center p-6 text-center text-lg text-white">{t.staff.cameraOff}</p>}
     </div>
   );
 }

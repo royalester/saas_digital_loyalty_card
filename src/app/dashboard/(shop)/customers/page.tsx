@@ -1,41 +1,71 @@
 import Link from "next/link";
+import { Empty } from "@/components/ui/empty";
+import { Icon } from "@/components/ui/icon";
+import { PageHead } from "@/components/ui/shell";
+import { chip, field, outline, solid } from "@/components/ui/styles";
+import { dates, getT } from "@/i18n/server";
 import { requireOwner } from "@/lib/owner-session";
 import { localPhone } from "@/lib/phone";
-import { customers } from "@/modules/reports/queries";
-import { outline, solid } from "../../styles";
+import { customers, SORTS, type CustomerFilter } from "@/modules/reports/queries";
+import { withTenant } from "@/db/with-tenant";
+import { getActiveProgram } from "@/modules/programs/queries";
 
-const day = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeZone: "Asia/Manila" });
+const programKind = (tenantId: string) => withTenant(tenantId, async (tx) => ((await getActiveProgram(tx, tenantId)).config.type === "spend_points" ? "points" : "stamps") as "points" | "stamps");
+
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 export default async function Customers({ searchParams }: Props) {
   const { tenantId, shop } = await requireOwner();
-  const p = await searchParams;
+  const [t, d, p] = await Promise.all([getT(), dates(), searchParams]);
+  const c = t.owner.customers;
   const q = typeof p.q === "string" ? p.q.slice(0, 60) : undefined;
   const inactive = [30, 60, 90].find((n) => String(n) === p.inactive);
+  const ready = p.ready === "1";
+  const sort = SORTS.find((s) => s === p.sort);
   const page = Math.min(10_000, Math.max(0, Number.parseInt(String(p.page ?? "0"), 10) || 0));
-  const { rows, more } = await customers(tenantId, { search: q, inactiveDays: inactive, page });
-  const link = (change: { inactive?: number; page?: number }, path = "/dashboard/customers") => {
+  const kind = (await programKind(tenantId));
+  const { rows, more } = await customers(tenantId, { search: q, inactiveDays: inactive, ready, sort, page });
+  const link = (change: Partial<CustomerFilter> & { inactive?: number }, path = "/dashboard/customers") => {
     const s = new URLSearchParams();
-    for (const [k, v] of Object.entries({ q, inactive, ...change })) if (v) s.set(k, String(v));
+    const all = { q, inactive, ready: ready ? 1 : undefined, sort, ...change, ...("ready" in change ? { ready: change.ready ? 1 : undefined } : {}) };
+    for (const [k, v] of Object.entries(all)) if (v) s.set(k, String(v));
     return `${path}?${s}`;
   };
-  const text = encodeURIComponent(`Hi! Miss ka na namin sa ${shop.name}. Balik ka soon, naghihintay ang loyalty card mo!`);
-  const empty = q ? "No customers match that search." : inactive ? `Nobody has been away for ${inactive} days or more.` : "No customers yet. Put your poster on the counter to get started.";
+  const text = encodeURIComponent(c.sms(shop.name));
+  const filtered = !!(q || inactive || ready);
+  const empty = q ? c.emptySearch : inactive ? c.emptyAway(inactive) : ready ? c.emptyReady : null;
   return (
     <div className="grid gap-5">
-      <form className="flex gap-2">
-        <input name="q" defaultValue={q} aria-label="Search by name or number" placeholder="Name or number" className="min-h-12 min-w-0 flex-1 border-2 border-[#15171c] px-3 text-lg" />
-        {inactive && <input type="hidden" name="inactive" value={inactive} />}<button className={solid}>Search</button>
+      <PageHead title={c.title} text={c.text} />
+      <form className="flex gap-2" role="search">
+        <label className="sr-only" htmlFor="customer-q">{c.searchLabel}</label>
+        <input id="customer-q" name="q" type="search" defaultValue={q} placeholder={c.searchLabel} className={field + " mt-0 min-w-0 flex-1"} />
+        {inactive && <input type="hidden" name="inactive" value={inactive} />}{ready && <input type="hidden" name="ready" value="1" />}{sort && <input type="hidden" name="sort" value={sort} />}
+        <button className={solid}><Icon name="search" /><span className="sr-only sm:not-sr-only">{c.search}</span></button>
       </form>
-      <nav aria-label="Filter" className="flex flex-wrap gap-2">{[undefined, 30, 60, 90].map((n) => <Link key={n ?? 0} href={link({ inactive: n })} aria-current={inactive === n ? "true" : undefined} className={inactive === n ? solid : outline}>{n ? `Away ${n}+ days` : "Everyone"}</Link>)}</nav>
-      {rows.length ? <ul className="divide-y-2 border-y-2">{rows.map((c) => (
-        <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-3">
-          <span><b className="text-lg">{c.name}</b><br />{localPhone(c.phone)}</span>
-          <span className="flex items-center gap-5"><span className="text-right"><b className="text-lg tabular-nums">{c.units}</b><br />{c.last ? `Last visit ${day.format(c.last)}` : "No visits yet"}</span>
-            {inactive && (c.canText ? <a className={outline} href={`sms:${c.phone}?body=${text}`}>Text</a> : <span className="w-24 text-[15px]">Didn&apos;t agree to offers</span>)}</span>
-        </li>))}</ul> : <p className="text-lg">{empty}</p>}
-      {inactive && rows.length > 0 && <p>Text opens a ready message on your phone. Your mobile plan&apos;s usual charges apply.</p>}
-      {rows.length > 0 && <p><a className={outline} href={link({}, "/dashboard/customers/export")} download>Download CSV</a> <span className="ml-2 text-[15px]">{q || inactive ? "Just the customers shown by this search or filter." : "All your customers."} Opens in Excel or Google Sheets. Keep it private.</span></p>}
-      <div className="flex gap-2">{page > 0 && <Link className={outline} href={link({ page: page - 1 })}>Back</Link>}{more && <Link className={outline} href={link({ page: page + 1 })}>Next</Link>}</div>
+      <nav aria-label={c.filters} className="flex flex-wrap gap-2">
+        <Link href={link({ inactive: undefined, ready: false })} aria-current={!inactive && !ready ? "true" : undefined} className={chip(!inactive && !ready)}>{c.everyone}</Link>
+        <Link href={link({ inactive: undefined, ready: !ready })} aria-current={ready ? "true" : undefined} className={chip(ready)}><Icon name="gift" />{c.ready}</Link>
+        {[30, 60, 90].map((n) => <Link key={n} href={link({ inactive: n, ready: false })} aria-current={inactive === n ? "true" : undefined} className={chip(inactive === n)}>{c.away(n)}</Link>)}
+      </nav>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="font-bold">{c.count(rows.length, more)}</p>
+        <nav aria-label={c.sort} className="flex flex-wrap items-center gap-2"><span>{c.sort}:</span>
+          {SORTS.map((s) => <Link key={s} href={link({ sort: s === "new" ? undefined : s })} aria-current={(sort ?? "new") === s ? "true" : undefined}
+            className={`min-h-12 content-center px-2 font-bold ${(sort ?? "new") === s ? "underline decoration-2 underline-offset-4" : "text-[#4b4f59]"}`}>{c.sorts[s]}</Link>)}</nav>
+      </div>
+      {rows.length ? <ul className="divide-y-2 border-y-2">{rows.map((r) => (
+        <li key={r.id} className="flex items-stretch gap-2">
+          <Link href={`/dashboard/customers/${r.id}`} className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-6 gap-y-1 py-3 hover:bg-[#f1f2f4]">
+            <span className="min-w-0"><b className="block truncate text-lg">{r.name}</b>{localPhone(r.phone)}</span>
+            <span className="text-right"><b className="text-lg tabular-nums">{r.units}</b> {t.common.unit(kind, r.units)} <span className="text-[15px]">· {c.visits(r.visits)}</span><br />{r.last ? c.lastVisit(d.day.format(r.last)) : c.noVisit}</span>
+          </Link>
+          {inactive && <span className="flex items-center">{r.canText ? <a className={outline} href={`sms:${r.phone}?body=${text}`}><Icon name="text" />{c.sendText}</a> : <span className="w-24 text-[15px]">{c.noOffers}</span>}</span>}
+        </li>))}</ul>
+        : empty ? <p className="text-lg">{empty}</p>
+        : <Empty icon="customers" title={c.emptyTitle} text={c.emptyText}><a className={solid} href={`/poster/${shop.slug}`} target="_blank"><Icon name="print" />{t.owner.home.poster}</a></Empty>}
+      {inactive && rows.length > 0 && <p>{c.textNote}</p>}
+      {rows.length > 0 && <p className="flex flex-wrap items-center gap-x-3 gap-y-1"><a className={outline} href={link({}, "/dashboard/customers/export")} download><Icon name="download" />{c.csv}</a><span className="text-[15px]">{filtered ? c.csvSome : c.csvAll} {c.csvPrivate}</span></p>}
+      <div className="flex gap-2">{page > 0 && <Link className={outline} href={link({ page: page - 1 })}><Icon name="back" />{c.back}</Link>}{more && <Link className={outline} href={link({ page: page + 1 })}>{c.next}<Icon name="chevron" /></Link>}</div>
     </div>
   );
 }

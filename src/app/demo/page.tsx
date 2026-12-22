@@ -28,7 +28,7 @@ export default async function DemoPage() {
       </section>
 
       <section className="grid gap-3"><h2 className="text-2xl font-extrabold">Shop owner and staff</h2>
-        <p><b>Owner</b> sees the dashboard: visits, customers who went quiet, rewards, card design, team and plan. <b>Staff</b> connect the counter phone, pick their name and enter a PIN (staff <b>1111</b>, manager <b>2222</b>), then find a customer by number, such as <b>0917 801 0003</b>.</p>
+        <p><b>Owner</b> sees the dashboard: visits, customers who went quiet, rewards, card design, team and plan. <b>Staff</b> connect the counter phone, pick their name and enter a PIN (staff <b>1111</b>, manager <b>2222</b>), then scan the customer&apos;s QR or search by name or the last 4 digits, such as <b>0003</b>.</p>
         <ul className="divide-y-2 border-y-2">{shops.map((s) => (
           <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
             <div><h3 className="text-2xl font-extrabold">{s.name}</h3><p>{templateFor(s.shopType).label}, {getTheme(s.themeId).label} design</p></div>

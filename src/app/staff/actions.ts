@@ -1,19 +1,18 @@
 "use server";
-import { eq, and } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { memberships } from "@/db/schema";
 import { withTenant } from "@/db/with-tenant";
 import { run } from "@/lib/action";
 import { AppError } from "@/lib/errors";
 import { toCentavos, toMilli } from "@/lib/numbers";
-import { maskPhone, normalizePhone } from "@/lib/phone";
+import { maskPhone } from "@/lib/phone";
 import { limit } from "@/lib/rate-limit";
 import { clearStaff, clientIp, currentDevice, currentStaff, saveDevice, saveStaff } from "@/lib/session";
 import { readCard } from "@/lib/tokens";
 import { issueRecovery } from "@/modules/customers/service";
 import { getCard } from "@/modules/loyalty/queries";
 import { earn, redeem, reverse } from "@/modules/loyalty/service";
+import { findCustomers } from "@/modules/reports/queries";
 import { pairDevice, requireStaff, verifyPin } from "@/modules/staff/service";
 import { toCardView } from "@/themes/view";
 
@@ -61,13 +60,16 @@ async function cardFor(membershipId: string) {
 export type StaffCard = Awaited<ReturnType<typeof cardFor>>;
 
 export const findByCode = async (token: string) => run(async () => cardFor(readCard(token, (await me()).tenantId)));
-export const findByPhone = async (phone: string) => run(async () => {
+export const openCard = async (membershipId: string) => run(async () => cardFor(id.parse(membershipId)));
+/** Name or last 4 digits. Results show only the last 4 digits of each number. */
+export const searchCustomers = async (q: string) => run(async () => {
   const actor = await me();
-  await limit("lookup", actor.deviceId, 60, 600);
-  const e164 = normalizePhone(phone);
-  const [m] = await withTenant(actor.tenantId, (tx) => tx.select({ id: memberships.id }).from(memberships).where(and(eq(memberships.tenantId, actor.tenantId), eq(memberships.phone, e164))));
-  if (!m) throw new AppError("card_missing", "No card uses this number.");
-  return cardFor(m.id);
+  await limit("search", actor.deviceId, 300, 600);
+  const rows = await withTenant(actor.tenantId, async (tx) => {
+    await requireStaff(tx, actor);
+    return findCustomers(tx, actor.tenantId, String(q).slice(0, 60), true);
+  });
+  return rows.map((r) => ({ id: r.id, title: r.name, sub: maskPhone(r.phone), right: String(r.units) }));
 });
 
 const earnInput = z.object({ membershipId: id, key: id, amount: z.string().max(12), manager: z.object({ staffId: id, pin: z.string() }).optional() });

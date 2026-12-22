@@ -25,7 +25,7 @@ export async function join(slug: string, _: State, form: FormData): Promise<Stat
     return done.membershipId;
   });
   if (!r.ok) return r;
-  redirect(`/wallet/${r.data}`);
+  redirect(`/wallet/${r.data}?new=1`);
 }
 
 export async function recover(slug: string, code: string): Promise<State> {

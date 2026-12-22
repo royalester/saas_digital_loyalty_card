@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getT } from "@/i18n/server";
 import { currentAdmin } from "@/lib/admin-session";
 import { authClient } from "@/lib/supabase";
 import { Frame } from "../../dashboard/frame";
@@ -11,7 +12,8 @@ export default async function Verify() {
   if (a !== "verify") redirect("/admin");
   const { data } = await (await authClient()).auth.mfa.listFactors();
   const factor = data?.totp[0]; // verified factors only
+  const t = (await getT()).admin.account;
   return factor
-    ? <Frame title="Enter your code"><p>Open your authenticator app and type the 6-digit code for Konek+.</p><CodeForm factorId={factor.id} /></Frame>
-    : <Frame title="Protect your admin account"><EnrollForm /></Frame>;
+    ? <Frame title={t.codeTitle}><p>{t.codeText}</p><CodeForm factorId={factor.id} /></Frame>
+    : <Frame title={t.protectTitle}><EnrollForm /></Frame>;
 }

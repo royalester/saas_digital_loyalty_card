@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { Themed } from "@/components/themed";
+import { LangSwitch } from "@/components/ui/lang-switch";
 import { memberships } from "@/db/schema";
 import { withTenant, withWallet } from "@/db/with-tenant";
 import { currentWallet } from "@/lib/session";
@@ -29,7 +30,7 @@ export default async function JoinPage({ params }: Props) {
   const view = toShopView(shop);
   const { privacy, ...text } = theme.joinText;
   return (
-    <Themed themeId={shop.themeId} accent={view.accent}>
+    <Themed themeId={shop.themeId} accent={view.accent} top={<div className="app flex justify-end border-b-2 border-[#15171c] px-2"><LangSwitch /></div>}>
       <theme.Join shop={view} rule={ruleText(config)}><JoinForm slug={shop.slug} text={text} privacy={privacy(shop.name)} /></theme.Join>
     </Themed>
   );

@@ -3,12 +3,13 @@ import { expect, test } from "@playwright/test";
 import jsQR from "jsqr";
 import { PNG } from "pngjs";
 import sharp from "sharp";
+import { confirmDialog, findAtCounter, newPage, pin } from "./helpers";
 
 test("owner sets up a shop, a customer joins and claims a reward", async ({ browser }) => {
   test.setTimeout(120_000); // It walks through every dashboard page and prints six posters.
   const errors: string[] = [];
   const open = async (width?: number) => {
-    const p = await (await browser.newContext(width ? { viewport: { width, height: 900 }, isMobile: false } : {})).newPage();
+    const p = await newPage(browser, width ? { viewport: { width, height: 900 }, isMobile: false } : {});
     p.on("pageerror", (e) => errors.push(e.message));
     p.on("dialog", (d) => d.accept());
     return p;
@@ -69,16 +70,18 @@ test("owner sets up a shop, a customer joins and claims a reward", async ({ brow
   await staff.goto(pair!);
   await staff.getByRole("button", { name: "Connect this phone" }).click();
   await staff.getByRole("button", { name: "Bea" }).click();
-  for (const d of "9876") await staff.getByRole("button", { name: d, exact: true }).click();
-  await staff.getByLabel("Customer's mobile number").fill("09175550177");
-  await staff.getByRole("button", { name: "Find" }).click();
+  await pin(staff, "9876");
+  await findAtCounter(staff, "carlo", "Carlo");
   await staff.locator("[name=amount]").fill("6");
   await staff.getByRole("button", { name: "Add stamp" }).click();
   await expect(staff.getByTestId("balance")).toHaveText("6");
-  await expect(customer.getByRole("button", { name: "Free cookie" })).toBeVisible({ timeout: 15_000 });
-  await customer.getByRole("button", { name: "Free cookie" }).click();
+  await staff.getByRole("button", { name: "Back to Carlo" }).click();
+  const show = customer.getByRole("button", { name: "Show to staff: Free cookie" });
+  await expect(show).toBeVisible({ timeout: 15_000 });
+  await show.click();
   await customer.screenshot({ path: "test-results/reward.png", fullPage: true });
-  await staff.getByRole("button", { name: /^Give Free cookie/ }).click();
+  await staff.getByRole("button", { name: "Give Free cookie" }).click();
+  await confirmDialog(staff, "Give Free cookie");
   await expect(staff.getByTestId("balance")).toHaveText("1");
 
   await owner.goto("/dashboard");
@@ -94,6 +97,7 @@ test("owner sets up a shop, a customer joins and claims a reward", async ({ brow
 
   await owner.getByRole("link", { name: "Team" }).click();
   await owner.locator("li", { hasText: "Bea" }).getByRole("button", { name: "Remove" }).click();
+  await confirmDialog(owner, "Remove");
   await expect(owner.locator("li", { hasText: "Bea" })).toHaveCount(0);
   await staff.reload();
   await expect(staff.getByText("Who's at the counter?")).toBeVisible();

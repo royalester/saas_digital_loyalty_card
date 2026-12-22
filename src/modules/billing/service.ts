@@ -130,3 +130,13 @@ export async function rejectPayment(adminUserId: string, paymentId: string, note
     await log(tx, adminUserId, "payment.rejected", p.tenantId, { paymentId, note: reason });
   });
 }
+
+/** For the reminder at the top of every owner page: a trial about to end, or a paid plan in its grace period. */
+export const planNotice = (tenantId: string, now = new Date()) => withTenant(tenantId, async (tx) => {
+  const [sub] = await tx.select({ endsAt: subscriptions.endsAt, isTrial: subscriptions.isTrial }).from(subscriptions).where(eq(subscriptions.tenantId, tenantId));
+  const state = billingState(sub, now);
+  const end = sub?.endsAt ?? null;
+  const daysLeft = end ? Math.ceil((end.getTime() - now.getTime()) / DAY) : null;
+  const graceEnds = end && state === "grace" ? new Date(end.getTime() + GRACE_DAYS * DAY) : null;
+  return { state, endsAt: end, daysLeft, graceEnds, urgent: (state === "trial" && daysLeft !== null && daysLeft <= 3) || state === "grace" };
+});

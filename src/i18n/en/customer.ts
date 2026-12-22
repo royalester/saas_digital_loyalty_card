@@ -1,0 +1,52 @@
+type Kind = "stamps" | "points";
+const unit = (kind: Kind, n: number) => (kind === "points" ? (n === 1 ? "point" : "points") : n === 1 ? "stamp" : "stamps");
+
+/** Customer screens. The card designs keep their own words; these are the parts around them. */
+export const customer = {
+  join: {
+    privacy: "Privacy notice",
+    offers: "Text me about offers (optional)",
+    opening: "Opening your card…",
+    recoverTitle: "Move your card to this phone",
+    recoverText: "It will stop working on your old phone.",
+    recoverButton: "Move my card",
+    recoverRule: "Your stamps, points and rewards come with you",
+  },
+  wallet: {
+    title: "My cards",
+    empty: { title: "No cards yet", text: "Scan the QR code at a shop's counter to get your first card. It opens right here, no app needed." },
+    how: ["Scan the shop's QR code", "Type your name and number", "Show your card every visit"],
+    howTitle: "How it works",
+    find: "Find a card",
+    findPlaceholder: "Shop name",
+    progress: (n: number, kind: Kind, reward: string) => `${n} more ${unit(kind, n)} for ${reward}`,
+    ready: (reward: string) => `${reward} is ready!`,
+    lostTitle: "Lost or changed phone?",
+    lostText: "Your stamps are safe. Visit the shop and ask the staff to move your card to your new phone.",
+    noMatch: "No card matches that name.",
+  },
+  card: {
+    back: "My cards",
+    rewards: "Rewards",
+    ready: "Ready",
+    toGo: (n: number, kind: Kind) => `${n} more ${unit(kind, n)}`,
+    cost: (n: number, kind: Kind) => `${n} ${unit(kind, n)}`,
+    show: "Show to staff",
+    visits: "My visits",
+    noVisits: "No visits yet. Show your QR code at the counter to get your first stamp.",
+    earned: (n: number, kind: Kind) => `+${n} ${unit(kind, n)}`,
+    claimed: "Reward claimed",
+    expired: "Expired",
+    visit: "Visit",
+    welcomeTitle: "You're in!",
+    welcomeText: "Your card is saved on this phone. Show its QR code at the counter every visit.",
+    install: "Add to home screen",
+    installTip: "Tip: open your browser's menu and tap Add to Home screen, so your card is one tap away.",
+    gotIt: "Got it",
+    celebrate: (reward: string) => `You've earned ${reward}! Tap it below and show it to the staff.`,
+    added: (n: number, kind: Kind) => `+${n} ${unit(kind, n)} added!`,
+    backToCard: "Back to my card",
+    offline: "No connection. The QR code may not work until you're back online.",
+    qr: "Your card's QR code",
+  },
+};

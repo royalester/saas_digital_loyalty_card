@@ -30,3 +30,9 @@ body { background: #fff; color: #15171c; font-family: var(--font-ui), system-ui,
   .poster-page .qr { width: 215px !important; }
   .poster-page .sky { padding-block: 10px; }
 }
+
+/* The app's own parts around a card design: a bar above and plain lists below. */
+.theme.framed { align-content: start; }
+.theme.framed .scr { min-height: 0; }
+.theme .app { width: 100%; max-width: 430px; background: #fff; color: #15171c; font-family: var(--font-ui), system-ui, sans-serif; font-size: 17px; }
+.theme .app .btn { min-height: 48px; }

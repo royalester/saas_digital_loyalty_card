@@ -2,6 +2,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import type { Dict } from "@/i18n";
+import { getT } from "@/i18n/server";
 import { run, type Result } from "@/lib/action";
 import { currentAdmin, requireAdmin, signOutAdmin, type Admin } from "@/lib/admin-session";
 import { AppError } from "@/lib/errors";
@@ -13,9 +15,11 @@ import { approvePayment, rejectPayment } from "@/modules/billing/service";
 import type { FormState } from "../dashboard/actions";
 
 const text = (f: FormData, k: string) => String(f.get(k) ?? "");
-async function act(message: string, work: (a: Admin) => Promise<unknown>): Promise<Result<string>> {
+type Msg = (m: Dict["admin"]["msg"]) => string;
+async function act(message: Msg, work: (a: Admin) => Promise<unknown>): Promise<Result<string>> {
   const a = await requireAdmin();
-  const r = await run(async () => { await work(a); return message; });
+  const text = message((await getT()).admin.msg);
+  const r = await run(async () => { await work(a); return text; });
   if (r.ok) revalidatePath("/admin", "layout");
   return r;
 }
@@ -74,14 +78,14 @@ export async function adminSignOut() {
 
 /* ---------- Shops ---------- */
 
-export const suspendShop = async (tenantId: string, _: FormState, f: FormData) => act("Shop paused.", (a) => admin.setSuspended(a, tenantId, true, text(f, "reason")));
-export const resumeShop = async (tenantId: string, _: FormState, f: FormData) => act("Shop resumed.", (a) => admin.setSuspended(a, tenantId, false, text(f, "reason")));
+export const suspendShop = async (tenantId: string, reason: string) => act((m) => m.paused, (a) => admin.setSuspended(a, tenantId, true, String(reason)));
+export const resumeShop = async (tenantId: string, reason: string) => act((m) => m.resumed, (a) => admin.setSuspended(a, tenantId, false, String(reason)));
 export const setPlan = async (tenantId: string, _: FormState, f: FormData) =>
-  act("Plan updated.", (a) => admin.setPlan(a, tenantId, { planId: text(f, "planId"), endsOn: text(f, "endsOn"), trial: f.get("trial") === "on", reason: text(f, "reason") }));
-export const unlockStaff = async (tenantId: string, staffId: string) => act("Unlocked.", (a) => admin.unlockStaff(a, tenantId, staffId));
-export const disconnectDevice = async (tenantId: string, deviceId: string) => act("Phone disconnected.", (a) => admin.disconnectDevice(a, tenantId, deviceId));
+  act((m) => m.planUpdated, (a) => admin.setPlan(a, tenantId, { planId: text(f, "planId"), endsOn: text(f, "endsOn"), trial: f.get("trial") === "on", reason: text(f, "reason") }));
+export const unlockStaff = async (tenantId: string, staffId: string) => act((m) => m.unlocked, (a) => admin.unlockStaff(a, tenantId, staffId));
+export const disconnectDevice = async (tenantId: string, deviceId: string) => act((m) => m.disconnected, (a) => admin.disconnectDevice(a, tenantId, deviceId));
 export const setOwnerDisabled = async (tenantId: string, userId: string, disabled: boolean, _: FormState, f: FormData) =>
-  act(disabled ? "Account disabled." : "Account enabled.", (a) => admin.setOwnerDisabled(a, tenantId, userId, disabled, text(f, "reason")));
+  act((m) => (disabled ? m.disabled : m.enabled), (a) => admin.setOwnerDisabled(a, tenantId, userId, disabled, text(f, "reason")));
 
 export type Lookup = Result<Awaited<ReturnType<typeof admin.lookupCustomer>>> | null;
 export async function lookupCustomer(tenantId: string, _: Lookup, f: FormData): Promise<Lookup> {
@@ -91,6 +95,15 @@ export async function lookupCustomer(tenantId: string, _: Lookup, f: FormData): 
 
 /* ---------- Payments and settings ---------- */
 
-export const approve = async (paymentId: string) => act("Approved. The plan is extended.", (a) => approvePayment(a.userId, z.uuid().parse(paymentId)));
-export const reject = async (paymentId: string, _: FormState, f: FormData) => act("Rejected. The owner sees your reason.", (a) => rejectPayment(a.userId, z.uuid().parse(paymentId), text(f, "note")));
-export const saveSettings = async (_: FormState, f: FormData) => act("Saved. Owners see these details on their Plan page.", (a) => admin.saveSettings(a, Object.fromEntries(f)));
+export const approve = async (paymentId: string) => act((m) => m.approved, (a) => approvePayment(a.userId, z.uuid().parse(paymentId)));
+export const reject = async (paymentId: string, _: FormState, f: FormData) => act((m) => m.rejected, (a) => rejectPayment(a.userId, z.uuid().parse(paymentId), text(f, "note")));
+export const saveSettings = async (_: FormState, f: FormData) => act((m) => m.settingsSaved, (a) => admin.saveSettings(a, Object.fromEntries(f)));
+
+/** The header search. Shops only; customer data never comes up here. */
+export async function findShop(q: string) {
+  const a = await requireAdmin();
+  return run(async () => {
+    await limit("admin-search", a.userId, 600, 600);
+    return (await admin.searchShops(String(q))).map((r) => ({ id: r.id, title: r.name, sub: `/s/${r.slug}`, href: `/admin/shops/${r.id}` }));
+  });
+}

@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
+import { confirmDialog, newPage } from "./helpers";
 
 test("admin sets payment details, approves an owner's payment, helps a shop and pauses it", async ({ browser }) => {
   test.setTimeout(120_000);
   const errors: string[] = [];
   const open = async (width = 1200) => {
-    const p = await (await browser.newContext({ viewport: { width, height: 900 }, isMobile: false })).newPage();
+    const p = await newPage(browser, { viewport: { width, height: 900 }, isMobile: false });
     p.on("pageerror", (e) => errors.push(e.message));
     p.on("dialog", (d) => d.accept());
     return p;
@@ -16,7 +17,7 @@ test("admin sets payment details, approves an owner's payment, helps a shop and 
   expect((await boss.request.get("/admin/proof/00000000-0000-4000-8000-000000000000")).status()).toBe(404);
   await boss.goto("/demo");
   await boss.getByRole("button", { name: "Open admin panel" }).click();
-  await expect(boss.getByRole("heading", { name: "Admin", exact: true })).toBeVisible();
+  await expect(boss.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
 
   // Owners can't pay until Konek+ says where to send money.
   const owner = await open();
@@ -47,11 +48,13 @@ test("admin sets payment details, approves an owner's payment, helps a shop and 
   await owner.screenshot({ path: "test-results/owner-plan.png", fullPage: true });
 
   await boss.getByRole("link", { name: "Overview" }).click();
-  await boss.getByRole("link", { name: "1 payment waiting for you to check" }).click();
+  await expect(boss.getByText("1 payment waiting for you to check")).toBeVisible();
+  await boss.getByRole("link", { name: "Check payments" }).click();
   const proof = await boss.request.get((await boss.getByRole("link", { name: "Open receipt" }).getAttribute("href"))!);
   expect([proof.status(), proof.headers()["content-type"], proof.headers()["cache-control"]]).toEqual([200, "image/webp", "private, no-store"]);
   await boss.screenshot({ path: "test-results/admin-payments.png", fullPage: true });
   await boss.getByRole("button", { name: "Approve ₱2,397" }).click();
+  await confirmDialog(boss, "Approve ₱2,397");
   await expect(boss.getByText("Nothing to check.")).toBeVisible();
 
   await owner.reload();
@@ -63,17 +66,23 @@ test("admin sets payment details, approves an owner's payment, helps a shop and 
   await boss.getByLabel("Search shops").fill("labada");
   await boss.getByRole("button", { name: "Search" }).click();
   await boss.getByRole("link", { name: /Labada Express/ }).click();
+  await boss.waitForURL(/\/admin\/shops\/[\w-]+$/);
   await expect(boss.getByText("Paying · pro")).toBeVisible();
+  const shopUrl = boss.url();
+  await boss.getByRole("link", { name: "Support" }).click();
   await boss.getByLabel("Mobile number").fill("09175550102");
   await boss.locator("form", { has: boss.getByRole("button", { name: "Look up" }) }).getByLabel(/^Reason/).fill("Owner asked about a moved card");
   await boss.getByRole("button", { name: "Look up" }).click();
   await expect(boss.getByRole("status").getByText("Ana Reyes")).toBeVisible();
-  await boss.reload();
+  await boss.getByRole("link", { name: "Log", exact: true }).click();
   await expect(boss.getByText("Looked up a customer · •••• 0102: Owner asked about a moved card")).toBeVisible();
 
   // Pausing: the owner is told, and new customers can't join.
-  await boss.locator("form", { has: boss.getByRole("button", { name: "Pause shop" }) }).getByLabel(/^Reason/).fill("Testing a pause");
+  await boss.goto(shopUrl);
   await boss.getByRole("button", { name: "Pause shop" }).click();
+  await boss.getByRole("dialog").getByRole("radio", { name: "Other" }).check();
+  await boss.getByRole("dialog").getByLabel("Type the reason").fill("Testing a pause");
+  await confirmDialog(boss, "Pause shop");
   await expect(boss.getByText("Shop paused.")).toBeVisible();
   await boss.screenshot({ path: "test-results/admin-shop.png", fullPage: true });
   await owner.goto("/dashboard");
@@ -87,8 +96,8 @@ test("admin sets payment details, approves an owner's payment, helps a shop and 
   await customer.locator("[name=privacy]").check();
   await customer.getByRole("button", { name: "Open my card" }).click();
   await expect(customer.locator(".err")).toContainText("isn't giving out new cards");
-  await boss.locator("form", { has: boss.getByRole("button", { name: "Resume shop" }) }).getByLabel(/^Reason/).fill("Done testing");
   await boss.getByRole("button", { name: "Resume shop" }).click();
+  await confirmDialog(boss, "Resume shop", "Issue sorted out");
   await expect(boss.getByText("Shop resumed.")).toBeVisible();
   await owner.reload();
   await expect(owner.getByText("Konek+ has paused this shop")).toHaveCount(0);
@@ -96,7 +105,7 @@ test("admin sets payment details, approves an owner's payment, helps a shop and 
   const phone = await open(360);
   await phone.goto("/demo");
   await phone.getByRole("button", { name: "Open admin panel" }).click();
-  for (const tab of ["", "/shops", "/payments", "/settings", "/shops/" + boss.url().split("/").at(-1)]) {
+  for (const tab of ["", "/shops", "/payments", "/settings", "/log", "/shops/" + boss.url().split("/").at(-1), "/shops/" + boss.url().split("/").at(-1) + "?tab=team"]) {
     await phone.goto("/admin" + tab);
     expect(await phone.evaluate(() => document.documentElement.scrollWidth), tab).toBeLessThanOrEqual(360);
   }

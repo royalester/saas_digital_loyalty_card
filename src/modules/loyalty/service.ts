@@ -4,6 +4,7 @@ import type { Tx } from "@/db/client";
 import { balances, ledgerEntries, rewards } from "@/db/schema";
 import { withTenant } from "@/db/with-tenant";
 import { AppError } from "@/lib/errors";
+import { audit } from "@/modules/audit/service";
 import { computeEarn, pickTier, unitsToExpire, type EarnEvent } from "@/modules/programs/engine";
 import { getActiveProgram, listTiers } from "@/modules/programs/queries";
 import { unitName } from "@/modules/programs/schema";
@@ -106,34 +107,50 @@ export function redeem(actor: Actor, input: Base & { rewardId: string }, now = n
   });
 }
 
-/** Undo an earn or a redemption. History stays; an opposite entry is added. */
-export async function reverse(actor: Actor, input: Base & { entryId: string; reason: string }, now = new Date()): Promise<ActionResult> {
-  const { tenantId } = actor;
-  const reason = input.reason.trim();
-  if (reason.length < 3) throw new AppError("reason_needed", "Enter a reason.");
-  return withTenant(tenantId, async (tx) => {
+type Input = Base & { entryId: string; reason: string };
+/** Undo an earn or a redemption. History stays; an opposite entry is added. Managers do this at the counter. */
+export async function reverse(actor: Actor, input: Input, now = new Date()): Promise<ActionResult> {
+  const reason = needReason(input.reason);
+  return withTenant(actor.tenantId, async (tx) => {
     const who = await requireStaff(tx, actor);
-    await requireManager(tx, tenantId, actor.staffId);
-    const b = await lockBalance(tx, tenantId, input.membershipId);
-    const repeat = await findRepeat(tx, tenantId, "reverse", input);
-    if (repeat) return { entry: repeat, balance: b.units, repeated: true };
-    const [target] = await tx.select().from(ledgerEntries)
-      .where(and(eq(ledgerEntries.tenantId, tenantId), eq(ledgerEntries.membershipId, input.membershipId), eq(ledgerEntries.id, input.entryId)));
-    if (!target || (target.kind !== "earn" && target.kind !== "redeem")) throw new AppError("cannot_reverse", "This entry can't be undone.");
-    if (await tx.$count(ledgerEntries, eq(ledgerEntries.reversesId, target.id))) throw new AppError("already_reversed", "This was already undone.");
-    if (target.kind === "earn" && target.expiresAt && target.expiresAt <= now) throw new AppError("cannot_reverse", "These have already expired.");
-    if (b.units - target.units < 0) throw new AppError("already_spent", "The customer has already used these on a reward. Undo the reward first.");
-    const done = await post(tx, b.units, {
-      tenantId, membershipId: input.membershipId, kind: "reverse", units: -target.units, reversesId: target.id, reason,
-      staffId: actor.staffId, deviceId: actor.deviceId, branchId: who.branchId, idempotencyKey: input.idempotencyKey, createdAt: now,
-    });
-    if (target.kind === "earn") {
-      // Undoing a mistake must not leave the "too soon" timer running.
-      const [last] = await tx.select({ at: ledgerEntries.createdAt }).from(ledgerEntries).leftJoin(undo, eq(undo.reversesId, ledgerEntries.id))
-        .where(and(eq(ledgerEntries.tenantId, tenantId), eq(ledgerEntries.membershipId, input.membershipId), eq(ledgerEntries.kind, "earn"), isNull(undo.id)))
-        .orderBy(desc(ledgerEntries.createdAt)).limit(1);
-      await tx.update(balances).set({ lastEarnedAt: last?.at ?? null }).where(eq(balances.membershipId, input.membershipId));
-    }
+    await requireManager(tx, actor.tenantId, actor.staffId);
+    return undoEntry(tx, actor.tenantId, { ...input, reason }, { staffId: actor.staffId, deviceId: actor.deviceId, branchId: who.branchId }, now);
+  });
+}
+/** The owner correcting a mistake from the dashboard. Saved in the shop's log with the reason. */
+export async function reverseByOwner(owner: { userId: string; tenantId: string }, input: Input, now = new Date()): Promise<ActionResult> {
+  const reason = needReason(input.reason);
+  return withTenant(owner.tenantId, async (tx) => {
+    const done = await undoEntry(tx, owner.tenantId, { ...input, reason }, { staffId: null, deviceId: null, branchId: null }, now);
+    if (!done.repeated) await audit(tx, owner.tenantId, `owner:${owner.userId}`, "entry.reversed", { membershipId: input.membershipId, entryId: input.entryId, reason });
     return done;
   });
+}
+function needReason(text: string) {
+  const reason = text.trim();
+  if (reason.length < 3) throw new AppError("reason_needed", "Enter a reason.");
+  return reason;
+}
+async function undoEntry(tx: Tx, tenantId: string, input: Input, by: { staffId: string | null; deviceId: string | null; branchId: string | null }, now: Date): Promise<ActionResult> {
+  const b = await lockBalance(tx, tenantId, input.membershipId);
+  const repeat = await findRepeat(tx, tenantId, "reverse", input);
+  if (repeat) return { entry: repeat, balance: b.units, repeated: true };
+  const [target] = await tx.select().from(ledgerEntries)
+    .where(and(eq(ledgerEntries.tenantId, tenantId), eq(ledgerEntries.membershipId, input.membershipId), eq(ledgerEntries.id, input.entryId)));
+  if (!target || (target.kind !== "earn" && target.kind !== "redeem")) throw new AppError("cannot_reverse", "This entry can't be undone.");
+  if (await tx.$count(ledgerEntries, eq(ledgerEntries.reversesId, target.id))) throw new AppError("already_reversed", "This was already undone.");
+  if (target.kind === "earn" && target.expiresAt && target.expiresAt <= now) throw new AppError("cannot_reverse", "These have already expired.");
+  if (b.units - target.units < 0) throw new AppError("already_spent", "The customer has already used these on a reward. Undo the reward first.");
+  const done = await post(tx, b.units, {
+    tenantId, membershipId: input.membershipId, kind: "reverse", units: -target.units, reversesId: target.id, reason: input.reason,
+    ...by, idempotencyKey: input.idempotencyKey, createdAt: now,
+  });
+  if (target.kind === "earn") {
+    // Undoing a mistake must not leave the "too soon" timer running.
+    const [last] = await tx.select({ at: ledgerEntries.createdAt }).from(ledgerEntries).leftJoin(undo, eq(undo.reversesId, ledgerEntries.id))
+      .where(and(eq(ledgerEntries.tenantId, tenantId), eq(ledgerEntries.membershipId, input.membershipId), eq(ledgerEntries.kind, "earn"), isNull(undo.id)))
+      .orderBy(desc(ledgerEntries.createdAt)).limit(1);
+    await tx.update(balances).set({ lastEarnedAt: last?.at ?? null }).where(eq(balances.membershipId, input.membershipId));
+  }
+  return done;
 }

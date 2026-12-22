@@ -22,6 +22,10 @@ export type CardView = {
   /** Date of each stamp held, oldest first. */
   marks: string[];
   visits: { id: string; date: string; detail: string; units: string }[];
+  /** Every reward, cheapest first, for the list under the card. */
+  rewards: RewardView[];
+  /** The last 10 entries, newest first. `what` is the reward name or the amount, if any. */
+  log: { id: string; at: string; kind: "earn" | "redeem" | "expire"; what: string | null; units: number }[];
 };
 
 type Shop = Card["shop"];
@@ -58,6 +62,12 @@ export function toCardView(card: Card): CardView {
     tier: card.tier?.name ?? null, rule: ruleText(config),
     remaining: config.type === "quantity_stamp" && config.milliPerStamp !== 1000 ? `${fromMilli(left * config.milliPerStamp)} ${config.unitLabel} more` : `${left} ${unitName(config.type, left)} to go`,
     marks,
+    rewards: rewards.map(pick),
+    log: live.slice(0, 10).map((e) => ({
+      id: e.id, at: e.createdAt.toISOString(), kind: e.kind === "redeem" ? "redeem" : e.kind === "expire" ? "expire" : "earn", units: e.units,
+      what: e.kind === "redeem" ? (rewards.find((r) => r.id === e.rewardId)?.name ?? null)
+        : e.quantityMilli && config.type === "quantity_stamp" ? `${fromMilli(e.quantityMilli)} ${config.unitLabel}` : e.amountCentavos ? peso(e.amountCentavos) : null,
+    })),
     visits: live.slice(0, 5).reverse().map((e) => ({
       id: e.id, date: shortDate(e.createdAt), units: (e.units > 0 ? "+" : "") + e.units,
       detail: e.kind === "redeem" ? (rewards.find((r) => r.id === e.rewardId)?.name ?? "Reward") : e.kind === "expire" ? "Expired"

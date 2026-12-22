@@ -1,42 +1,60 @@
+import { ConfirmButton } from "@/components/ui/dialog";
+import { Icon } from "@/components/ui/icon";
+import { PageHead } from "@/components/ui/shell";
 import { withTenant } from "@/db/with-tenant";
+import { getT } from "@/i18n/server";
+import { fromMilli, peso } from "@/lib/numbers";
 import { requireOwner } from "@/lib/owner-session";
 import { getActiveProgram, listRewards, listTiers } from "@/modules/programs/queries";
-import { unitName } from "@/modules/programs/schema";
 import { addReward, addTier, removeTier, retireReward } from "../../actions";
-import { ActionForm, ConfirmButton, Field } from "../../ui";
+import { ActionForm, Field } from "../../ui";
 import { ProgramForm } from "./program-form";
 
 const row = "flex items-center justify-between gap-3 py-2";
 export default async function Rewards() {
   const { tenantId } = await requireOwner();
-  const { config, rewards, tiers } = await withTenant(tenantId, async (tx) => ({ ...(await getActiveProgram(tx, tenantId)), rewards: await listRewards(tx, tenantId), tiers: await listTiers(tx, tenantId) }));
-  const unit = unitName(config.type);
+  const [t, { config, rewards, tiers }] = await Promise.all([getT(), withTenant(tenantId, async (tx) => ({ ...(await getActiveProgram(tx, tenantId)), rewards: await listRewards(tx, tenantId), tiers: await listTiers(tx, tenantId) }))]);
+  const r = t.owner.rewards;
+  const kind = config.type === "spend_points" ? "points" : "stamps";
+  const unit = t.common.unit(kind, 2);
+  // The rule in everyday words, with real numbers from this shop.
+  const example = [
+    config.type === "visit_stamp" ? r.exVisit(config.stampsPerVisit)
+      : config.type === "quantity_stamp" ? r.exQuantity(fromMilli(config.milliPerStamp * 2), config.unitLabel, 2)
+      : r.exPoints(peso(config.centavosPerPoint * 10), 10),
+    rewards[0] && r.exReward(rewards[0].cost, kind, rewards[0].name),
+  ].filter(Boolean).join(" ");
   return (
-    <div className="grid gap-12 md:grid-cols-2">
-      <section><h2 className="mb-4 text-2xl font-extrabold">How customers earn</h2><ProgramForm config={config} /></section>
-      <div className="grid content-start gap-12">
-        <section>
-          <h2 className="mb-2 text-2xl font-extrabold">Rewards</h2>
-          <ul className="mb-6 divide-y-2 border-y-2">{rewards.map((r) => (
-            <li key={r.id} className={row}><span><b>{r.name}</b><br />{r.cost} {unit}{r.details && `, ${r.details}`}</span><ConfirmButton label="Remove" ask={`Remove ${r.name}? Customers can no longer claim it.`} action={retireReward.bind(null, r.id)} /></li>))}</ul>
-          <ActionForm action={addReward} submit="Add reward">
-            <Field label="Reward" name="name" placeholder="Free coffee" maxLength={40} required />
-            <Field label="Details (optional)" name="details" placeholder="Any 12 oz drink" maxLength={80} />
-            <Field label={`Cost in ${unit}`} name="cost" inputMode="numeric" required />
-          </ActionForm>
-        </section>
-        <section>
-          <h2 className="mb-2 text-2xl font-extrabold">Levels</h2>
-          <p className="mb-3">Regulars earn faster. Counted from visits in the last 12 months.</p>
-          {tiers.length > 0 && <ul className="mb-6 divide-y-2 border-y-2">{tiers.map((t) => (
-            <li key={t.id} className={row}><span><b>{t.name}</b><br />{t.minVisits} visits, earns {t.multiplierPercent / 100}x</span><ConfirmButton label="Remove" ask={`Remove the ${t.name} level?`} action={removeTier.bind(null, t.id)} /></li>))}</ul>}
-          <ActionForm action={addTier} submit="Add level">
-            <Field label="Level name" name="name" placeholder="Silver" maxLength={20} required />
-            <Field label="Visits needed" name="minVisits" inputMode="numeric" required />
-            <Field label="Earns how many times more" name="multiplier" inputMode="decimal" defaultValue="1.5" required
-              hint={config.type === "spend_points" ? "1.5 means 10 points become 15." : "Results round down: at 1.5x, 1 stamp stays 1 and 2 stamps become 3."} />
-          </ActionForm>
-        </section>
+    <div className="grid gap-7">
+      <PageHead title={r.title} text={r.text} />
+      <p className="mb-2 flex items-start gap-3 bg-[#ffd52e] p-4 text-lg"><Icon name="sparkle" className="mt-1 size-6" /><span><b>{r.example}:</b> {example}</span></p>
+      <div className="grid gap-12 md:grid-cols-2">
+        <section><h2 className="mb-4 text-2xl font-extrabold">{r.earn}</h2><ProgramForm config={config} /></section>
+        <div className="grid content-start gap-12">
+          <section>
+            <h2 className="mb-2 text-2xl font-extrabold">{r.list}</h2>
+            <ul className="mb-6 divide-y-2 border-y-2">{rewards.map((w) => (
+              <li key={w.id} className={row}><span><b>{w.name}</b><br />{w.cost} {unit}{w.details && `, ${w.details}`}</span>
+                <ConfirmButton label={r.remove} title={r.removeTitle(w.name)} text={r.removeText} confirm={r.remove} action={retireReward.bind(null, w.id)} /></li>))}</ul>
+            <ActionForm action={addReward} submit={r.add} icon="plus" clear>
+              <Field label={r.reward} name="name" placeholder={r.rewardPlaceholder} maxLength={40} required />
+              <Field label={r.details} name="details" placeholder={r.detailsPlaceholder} maxLength={80} />
+              <Field label={r.cost(kind)} name="cost" inputMode="numeric" required />
+            </ActionForm>
+          </section>
+          <section>
+            <h2 className="mb-2 text-2xl font-extrabold">{r.levels}</h2>
+            <p className="mb-3">{r.levelsText}</p>
+            {tiers.length > 0 && <ul className="mb-6 divide-y-2 border-y-2">{tiers.map((l) => (
+              <li key={l.id} className={row}><span><b>{l.name}</b><br />{r.levelLine(l.minVisits, l.multiplierPercent / 100)}</span>
+                <ConfirmButton label={r.remove} title={r.levelRemoveTitle(l.name)} text={r.levelRemoveText} confirm={r.remove} action={removeTier.bind(null, l.id)} /></li>))}</ul>}
+            <ActionForm action={addTier} submit={r.addLevel} icon="plus" clear>
+              <Field label={r.levelName} name="name" placeholder={r.levelPlaceholder} maxLength={20} required />
+              <Field label={r.visitsNeeded} name="minVisits" inputMode="numeric" required />
+              <Field label={r.multiplier} name="multiplier" inputMode="decimal" defaultValue="1.5" required hint={config.type === "spend_points" ? r.multiplierPoints : r.multiplierStamps} />
+            </ActionForm>
+          </section>
+        </div>
       </div>
     </div>
   );

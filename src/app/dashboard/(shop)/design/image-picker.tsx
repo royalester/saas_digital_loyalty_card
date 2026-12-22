@@ -1,6 +1,8 @@
 "use client";
 import Image from "next/image";
 import { useState, useTransition } from "react";
+import { ConfirmButton } from "@/components/ui/dialog";
+import { useT } from "@/i18n/client";
 import { removeImage, uploadImage } from "../../actions";
 import { outline } from "../../styles";
 
@@ -20,6 +22,7 @@ async function shrink(file: File, max: number, keepClear: boolean): Promise<Blob
 }
 
 export function ImagePicker({ kind, label, hint, url, onChange }: { kind: "logo" | "photo"; label: string; hint: string; url?: string; onChange: (url?: string) => void }) {
+  const g = useT().owner.design;
   const [busy, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const done = (r: { ok: true; data: string } | { ok: false; message: string }, next?: string) => { setError(r.ok ? null : r.message); if (r.ok) onChange(next); };
@@ -29,18 +32,18 @@ export function ImagePicker({ kind, label, hint, url, onChange }: { kind: "logo"
     const r = await uploadImage(kind, body);
     done(r, r.ok ? r.data : undefined);
   });
-  const remove = () => confirm(`Remove the ${kind}?`) && start(async () => done(await removeImage(kind)));
   return (
     <div className="grid gap-2">
       <span className="font-bold">{label}</span>
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative grid size-20 flex-none place-items-center overflow-hidden border-2 border-[#b9bcc4] bg-white">
-          {url ? <Image src={url} alt={`Current ${kind}`} width={76} height={76} unoptimized className={`absolute inset-0 size-full ${kind === "logo" ? "object-contain" : "object-cover"}`} /> : <span className="text-[15px]">None</span>}
+          {url ? <Image src={url} alt={g.current(kind)} width={76} height={76} unoptimized className={`absolute inset-0 size-full ${kind === "logo" ? "object-contain" : "object-cover"}`} /> : <span className="text-[15px]">{g.none}</span>}
         </div>
-        <label className={`${outline} cursor-pointer has-disabled:opacity-50`}>{busy ? "Saving…" : url ? "Change" : "Upload"}
-          <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} aria-label={`${label}: choose a picture`} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
+        <label className={`${outline} cursor-pointer has-disabled:opacity-50`}>{busy ? g.saving : url ? g.change : g.upload}
+          <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} aria-label={g.choose(label)} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
         </label>
-        {url && <button type="button" className={outline} disabled={busy} onClick={remove}>Remove</button>}
+        {url && <ConfirmButton look="outline" label={g.remove} title={g.removeTitle(label.toLowerCase())} text={g.removeText} confirm={g.remove}
+          action={async () => { const r = await removeImage(kind); done(r); return r; }} />}
       </div>
       <span className="text-[15px]">{hint}</span>
       {error && <p role="alert" className="border-2 border-[#a30f1d] p-3 font-bold text-[#a30f1d]">{error}</p>}

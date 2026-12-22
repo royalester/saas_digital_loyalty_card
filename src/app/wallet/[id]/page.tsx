@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Themed } from "@/components/themed";
 import { CardLive } from "./card-live";
 import { loadCard } from "./load";
 
 export const metadata: Metadata = { title: "My card" };
-export default async function CardPage({ params }: { params: Promise<{ id: string }> }) {
-  const card = await loadCard((await params).id);
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ new?: string }> };
+export default async function CardPage({ params, searchParams }: Props) {
+  const [card, { new: fresh }] = await Promise.all([loadCard((await params).id), searchParams]);
   if (!card) notFound();
-  const { shop } = card.view;
-  return <Themed themeId={shop.themeId} accent={shop.accent}><CardLive initial={card} /></Themed>;
+  return <CardLive initial={card} fresh={fresh === "1"} />;
 }

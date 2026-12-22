@@ -10,7 +10,7 @@ const face = Familjen_Grotesk({ subsets: ["latin", "latin-ext"], variable: "--l-
 /** The shop's own photo. Without one, large lettering in the accent colour takes its place. */
 const Picture = ({ shop }: { shop: ShopView }) => (
   <div className="pic" style={shop.photoUrl ? { backgroundImage: `url(${JSON.stringify(shop.photoUrl)})` } : undefined}>
-    {!shop.photoUrl && <span aria-hidden="true">{shop.name}</span>}
+    {!shop.photoUrl && <span aria-hidden="true" data-decor>{shop.name}</span>}
     {shop.logoUrl && <Image className="logo" src={shop.logoUrl} alt="" width={64} height={64} unoptimized loading="eager" />}
   </div>
 );

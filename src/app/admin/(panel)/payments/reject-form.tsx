@@ -1,9 +1,13 @@
 "use client";
+import { useT } from "@/i18n/client";
 import { ActionForm, Field } from "../../../dashboard/ui";
 import { reject } from "../../actions";
 
-export const RejectForm = ({ paymentId }: { paymentId: string }) => (
-  <details><summary className="cursor-pointer font-bold underline">Reject</summary>
-    <div className="mt-2"><ActionForm action={reject.bind(null, paymentId)} submit="Reject payment"><Field label="Reason the owner will see" name="note" required minLength={3} maxLength={200} /></ActionForm></div>
-  </details>
-);
+export function RejectForm({ paymentId }: { paymentId: string }) {
+  const g = useT().admin.payments;
+  return (
+    <details><summary className="min-h-12 cursor-pointer content-center font-bold underline">{g.reject}</summary>
+      <div className="mt-2"><ActionForm action={reject.bind(null, paymentId)} submit={g.rejectButton}><Field label={g.rejectNote} name="note" required minLength={3} maxLength={200} /></ActionForm></div>
+    </details>
+  );
+}

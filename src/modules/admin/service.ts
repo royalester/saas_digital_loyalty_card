@@ -8,6 +8,7 @@ import type { Admin } from "@/lib/admin-session";
 import { AppError } from "@/lib/errors";
 import { maskPhone, normalizePhone } from "@/lib/phone";
 import { accountAdmin } from "@/lib/supabase";
+import { GRACE_DAYS } from "@/modules/billing/entitlements";
 import { adminLogEntry as log, billingState, paymentSettingsInput } from "@/modules/billing/service";
 
 /**
@@ -211,4 +212,59 @@ export async function recentLog(limit = 50) {
   const db = await systemDb();
   return db.select({ id: adminLog.id, action: adminLog.action, detail: adminLog.detail, createdAt: adminLog.createdAt, adminUserId: adminLog.adminUserId, shop: tenants.name, tenantId: adminLog.tenantId })
     .from(adminLog).leftJoin(tenants, eq(tenants.id, adminLog.tenantId)).orderBy(desc(adminLog.createdAt)).limit(limit);
+}
+
+/** The Overview's to-do list: each item is something the admin can act on now. */
+export async function needsAttention(now = new Date()) {
+  const db = await systemDb();
+  const rows = await db.select({ id: tenants.id, name: tenants.name, suspendedAt: tenants.suspendedAt, suspendReason: tenants.suspendReason, endsAt: subscriptions.endsAt, isTrial: subscriptions.isTrial })
+    .from(tenants).leftJoin(subscriptions, eq(subscriptions.tenantId, tenants.id)).orderBy(tenants.name);
+  const soon = now.getTime() + 3 * DAY;
+  const withState = rows.map((r) => ({ ...r, state: billingState(r.endsAt === null && r.isTrial === null ? undefined : { endsAt: r.endsAt, isTrial: !!r.isTrial }, now) }));
+  return {
+    payments: await db.$count(paymentSubmissions, eq(paymentSubmissions.status, "pending")),
+    grace: withState.filter((r) => r.state === "grace").map((r) => ({ id: r.id, name: r.name, date: new Date(r.endsAt!.getTime() + GRACE_DAYS * DAY) })),
+    trialsEnding: withState.filter((r) => r.state === "trial" && r.endsAt && r.endsAt.getTime() <= soon).map((r) => ({ id: r.id, name: r.name, date: r.endsAt! })),
+    paused: withState.filter((r) => r.suspendedAt).map((r) => ({ id: r.id, name: r.name, date: r.suspendedAt!, reason: r.suspendReason })),
+  };
+}
+
+/** The header search: shop name or web address, or an owner's email when the text has an "@". Never customers. */
+export async function searchShops(raw: string) {
+  const db = await systemDb();
+  const q = raw.trim().slice(0, 80);
+  if (q.length < 2) throw new AppError("input", "Type at least 2 letters.");
+  const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+  let byOwner: string[] = [];
+  if (q.includes("@") && databaseUrl()) {
+    const users: string[] = [];
+    for (let page = 1; ; page++) {
+      const { data, error } = await accountAdmin().auth.admin.listUsers({ page, perPage: 1000 });
+      if (error) throw error;
+      for (const u of data.users) if (u.email?.toLowerCase().includes(q.toLowerCase())) users.push(u.id);
+      if (data.users.length < 1000) break;
+    }
+    if (users.length) byOwner = (await db.select({ id: tenantUsers.tenantId }).from(tenantUsers).where(sql`${tenantUsers.userId} in ${users}`)).map((r) => r.id);
+  }
+  const rows = await db.select({ id: tenants.id, name: tenants.name, slug: tenants.slug, shopType: tenants.shopType }).from(tenants)
+    .where(or(ilike(tenants.name, like), ilike(tenants.slug, like), byOwner.length ? sql`${tenants.id} in ${byOwner}` : undefined))
+    .orderBy(tenants.name).limit(8);
+  return rows;
+}
+
+const LOG_GROUPS = {
+  payments: ["payment.approved", "payment.rejected"], plans: ["plan.set"], shops: ["shop.suspended", "shop.resumed"],
+  support: ["staff.unlocked", "device.disconnected", "owner.disabled", "owner.enabled"], customers: ["customer.lookup"], settings: ["settings.payment"],
+} as const;
+export type LogGroup = keyof typeof LOG_GROUPS;
+export const logGroups = Object.keys(LOG_GROUPS) as LogGroup[];
+/** The full admin log, a page at a time, optionally one kind of action. */
+export async function adminLogPage(f: { group?: LogGroup; page?: number }) {
+  const db = await systemDb();
+  const page = f.page ?? 0;
+  const rows = await db.select({ id: adminLog.id, action: adminLog.action, detail: adminLog.detail, createdAt: adminLog.createdAt, shop: tenants.name, tenantId: adminLog.tenantId })
+    .from(adminLog).leftJoin(tenants, eq(tenants.id, adminLog.tenantId))
+    .where(f.group ? sql`${adminLog.action} in ${[...LOG_GROUPS[f.group]]}` : undefined)
+    .orderBy(desc(adminLog.createdAt), desc(adminLog.id)).limit(PAGE + 1).offset(page * PAGE);
+  return { rows: rows.slice(0, PAGE), more: rows.length > PAGE };
 }

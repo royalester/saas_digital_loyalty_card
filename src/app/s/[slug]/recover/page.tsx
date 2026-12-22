@@ -3,6 +3,7 @@ import { Themed } from "@/components/themed";
 import { findShop } from "@/modules/tenants/service";
 import { getTheme } from "@/themes/registry";
 import { toShopView } from "@/themes/view";
+import { getT } from "@/i18n/server";
 import { RecoverForm } from "./form";
 
 export const metadata = { referrer: "no-referrer" as const, robots: { index: false } };
@@ -14,5 +15,5 @@ export default async function RecoverPage({ params, searchParams }: Props) {
   if (!shop || !code) notFound();
   const theme = getTheme(shop.themeId);
   const view = toShopView(shop);
-  return <Themed themeId={shop.themeId} accent={view.accent}><theme.Join shop={view} rule="Your stamps, points and rewards come with you"><RecoverForm slug={shop.slug} code={code} /></theme.Join></Themed>;
+  return <Themed themeId={shop.themeId} accent={view.accent}><theme.Join shop={view} rule={(await getT()).customer.join.recoverRule}><RecoverForm slug={shop.slug} code={code} /></theme.Join></Themed>;
 }

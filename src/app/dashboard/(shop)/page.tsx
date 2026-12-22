@@ -1,41 +1,72 @@
 import Link from "next/link";
+import { Tour } from "@/components/tour/tour";
+import { Stat } from "@/components/ui/empty";
+import { Icon, type IconName } from "@/components/ui/icon";
+import { PageHead } from "@/components/ui/shell";
+import { dates, getT } from "@/i18n/server";
 import { requireOwner } from "@/lib/owner-session";
+import { team } from "@/modules/owners/service";
 import { overview } from "@/modules/reports/queries";
 
-const when = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" });
 type Recent = Awaited<ReturnType<typeof overview>>["recent"][number];
-const describe = (r: Recent) =>
-  r.kind === "earn" ? `earned ${r.units}` : r.kind === "redeem" ? `claimed ${r.reward ?? "a reward"}` : r.kind === "expire" ? `had ${-r.units} expire` : `had an entry undone: ${r.reason}`;
 
 export default async function Overview() {
-  const { tenantId, shop } = await requireOwner();
-  const o = await overview(tenantId);
-  const stats = [
-    ["Visits today", o.today], ["Visits, last 30 days", o.visits], ["Rewards given, last 30 days", o.redeemed],
-    ["Customers with a card", o.plan.maxMembers ? `${o.members} of ${o.plan.maxMembers}` : o.members],
-  ] as const;
+  const owner = await requireOwner();
+  const { tenantId, shop } = owner;
+  const [t, d, o, crew] = await Promise.all([getT(), dates(), overview(tenantId), team(owner)]);
+  const h = t.owner.home;
+  const describe = (r: Recent) => (r.kind === "earn" ? h.earned(r.units) : r.kind === "redeem" ? h.claimed(r.reward) : r.kind === "expire" ? h.expired(-r.units) : h.reversed(r.reason));
+  const quick: [string, IconName, string, boolean?][] = [
+    [`/poster/${shop.slug}`, "print", h.poster, true],
+    ["/dashboard/team#people", "addPerson", h.addStaff],
+    ["/dashboard/team#phones", "phone", h.connect],
+    ["/dashboard/customers?inactive=30", "text", h.inviteBack],
+  ];
+  // A new shop sees the three steps to its first customer until they're done.
+  const steps = [crew.people.length > 0, crew.devices.length > 0, o.members > 0];
   return (
     <div className="grid gap-9">
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-5 md:grid-cols-4">
-        {stats.map(([label, n]) => <div key={label} className="flex flex-col-reverse justify-end"><dt>{label}</dt><dd className="text-4xl font-extrabold tabular-nums">{n}</dd></div>)}
+      <PageHead title={h.title} />
+      {steps.some((done) => !done) && (
+        <section className="grid gap-3 border-2 border-[#15171c] p-5">
+          <h2 className="text-2xl font-extrabold">{h.startTitle}</h2>
+          <ol className="grid gap-2">{h.startSteps.map((step, i) => (
+            <li key={step} className="flex items-start gap-3 text-lg">
+              <span className={`grid size-8 flex-none place-content-center font-extrabold ${steps[i] ? "bg-[#0d6b37] text-white" : "bg-[#ffd52e]"}`}>{steps[i] ? <Icon name="check" /> : i + 1}</span>
+              <span className={steps[i] ? "line-through decoration-2" : ""}>{step}</span>
+            </li>))}</ol>
+        </section>
+      )}
+      <dl data-tour="stats" className="grid grid-cols-2 gap-x-6 gap-y-5 md:grid-cols-4">
+        <Stat label={h.today} value={o.today} /><Stat label={h.month} value={o.visits} /><Stat label={h.given} value={o.redeemed} />
+        <Stat label={h.members} value={o.plan.maxMembers ? h.of(o.members, o.plan.maxMembers) : o.members} />
       </dl>
+      <section data-tour="quick"><h2 className="mb-3 text-2xl font-extrabold">{h.quick}</h2>
+        <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">{quick.map(([href, icon, label, external]) => (
+          <li key={href}>{external
+            ? <a href={href} target="_blank" className="flex h-full min-h-24 flex-col justify-between gap-2 border-2 border-[#15171c] p-3 font-bold hover:bg-[#f1f2f4]"><Icon name={icon} className="size-7" />{label}</a>
+            : <Link href={href} className="flex h-full min-h-24 flex-col justify-between gap-2 border-2 border-[#15171c] p-3 font-bold hover:bg-[#f1f2f4]"><Icon name={icon} className="size-7" />{label}</Link>}
+          </li>))}</ul>
+      </section>
       <section className="grid gap-4 md:grid-cols-2">
         <div className="bg-[#ffd52e] p-5">
-          <h2 className="text-2xl font-extrabold leading-tight">{o.lapsed ? `${o.lapsed} customer${o.lapsed > 1 ? "s haven't" : " hasn't"} been back in 30 days` : "No customers have gone quiet"}</h2>
-          <p className="my-2">{o.lapsed ? "Send them a message to invite them back." : "We'll show you who to invite back when it happens."}</p>
-          {o.lapsed > 0 && <Link className="font-bold underline" href="/dashboard/customers?inactive=30">See who</Link>}
+          <h2 className="text-2xl font-extrabold leading-tight">{o.lapsed ? h.lapsed(o.lapsed) : h.noLapsed}</h2>
+          <p className="my-2">{o.lapsed ? h.lapsedText : h.noLapsedText}</p>
+          {o.lapsed > 0 && <Link className="inline-flex min-h-12 items-center gap-1.5 font-bold underline" href="/dashboard/customers?inactive=30">{h.seeWho}<Icon name="chevron" /></Link>}
         </div>
         <div className="border-2 p-5">
-          <h2 className="text-2xl font-extrabold leading-tight">{o.visitors ? `${o.repeat} of ${o.visitors} customers came back this month` : "No visits in the last 30 days"}</h2>
-          <p className="my-2">{o.visitors ? "Counted when they visited more than once in 30 days." : "Put your poster on the counter so customers can join."}</p>
-          <a className="font-bold underline" href={`/poster/${shop.slug}`} target="_blank">Print counter poster</a>
+          <h2 className="text-2xl font-extrabold leading-tight">{o.visitors ? h.repeat(o.repeat, o.visitors) : h.noVisits}</h2>
+          <p className="my-2">{o.visitors ? h.repeatText : h.noVisitsText}</p>
+          <a className="inline-flex min-h-12 items-center gap-1.5 font-bold underline" href={`/poster/${shop.slug}`} target="_blank"><Icon name="print" />{h.poster}</a>
         </div>
       </section>
       <section>
-        <h2 className="mb-2 text-2xl font-extrabold">Latest activity</h2>
-        {o.recent.length ? <ul className="divide-y">{o.recent.map((r) => <li key={r.id} className="flex flex-wrap justify-between gap-x-6 py-2.5"><span><b>{r.customer}</b> {describe(r)}</span><span>{r.staff && `${r.staff}, `}{when.format(r.at)}</span></li>)}</ul>
-          : <p>Nothing yet. Visits and rewards will show here.</p>}
+        <h2 className="mb-2 text-2xl font-extrabold">{h.latest}</h2>
+        {o.recent.length ? <ul className="divide-y">{o.recent.map((r) => (
+          <li key={r.id} className="flex flex-wrap justify-between gap-x-6 py-2.5"><span><b>{r.customer}</b> {describe(r)}</span><span className="text-[#4b4f59]">{r.staff && `${r.staff}, `}{d.dayTime.format(r.at)}</span></li>))}</ul>
+          : <p>{h.latestEmpty}</p>}
       </section>
+      <Tour role="owner" />
     </div>
   );
 }
