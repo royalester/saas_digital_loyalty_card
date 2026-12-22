@@ -240,7 +240,7 @@ export const owner: typeof en = {
     disconnectTitle: (name) => `I-disconnect ang ${name}?`,
     disconnectText: "Titigil agad itong gumana. Puwede mo itong ikonekta ulit mamaya.",
     phoneName: "Pangalan ng phone",
-    phoneDefault: "Counter phone",
+    phonePlaceholder: "hal. Counter phone",
     branch: "Branch",
     connect: "Ikonekta ang phone",
     scanThis: "I-scan ito gamit ang camera ng counter phone.",

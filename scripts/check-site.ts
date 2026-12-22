@@ -100,6 +100,7 @@ try {
   await owner.getByLabel("4-digit PIN").fill("9876");
   await owner.getByRole("button", { name: "Add person" }).click();
   await expect(owner.getByText("Added.")).toBeVisible({ timeout: 20_000 });
+  await owner.getByLabel("Phone name").fill("Counter phone");
   await owner.getByRole("button", { name: "Connect a phone" }).click();
   const pair = (await owner.getByRole("link", { name: "Connect it here" }).getAttribute("href"))!;
   assert(!pair.includes("localhost"), "pairing link points at localhost");

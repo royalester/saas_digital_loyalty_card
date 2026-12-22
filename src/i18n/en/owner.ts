@@ -243,7 +243,7 @@ export const owner = {
     disconnectTitle: (name: string) => `Disconnect ${name}?`,
     disconnectText: "It stops working right away. You can connect it again later.",
     phoneName: "Phone name",
-    phoneDefault: "Counter phone",
+    phonePlaceholder: "e.g. Counter phone",
     branch: "Branch",
     connect: "Connect a phone",
     scanThis: "Scan this with the counter phone's camera.",

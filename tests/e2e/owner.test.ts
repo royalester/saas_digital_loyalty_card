@@ -55,6 +55,7 @@ test("owner sets up a shop, a customer joins and claims a reward", async ({ brow
   await owner.getByLabel("4-digit PIN").fill("9876");
   await owner.getByRole("button", { name: "Add person" }).click();
   await expect(owner.getByText("Added.")).toBeVisible();
+  await owner.getByLabel("Phone name").fill("Counter phone");
   await owner.getByRole("button", { name: "Connect a phone" }).click();
   const pair = await owner.getByRole("link", { name: "Connect it here" }).getAttribute("href");
 
