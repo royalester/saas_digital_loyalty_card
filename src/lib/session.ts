@@ -34,3 +34,5 @@ export async function currentStaff(): Promise<Actor | null> {
 }
 /** On Vercel this header is set by the platform and can't be faked by the visitor. */
 export const clientIp = async () => (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+/** Local sample only: opens a prepared customer's cards in this browser. */
+export const saveWallet = async (token: string) => (await cookies()).set(WALLET, token, options(WALLET_SECONDS));
