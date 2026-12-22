@@ -1,11 +1,13 @@
 import { eq, getTableName, sql } from "drizzle-orm";
 import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
+import sharp from "sharp";
 import { beforeAll, describe, expect, it } from "vitest";
 import * as schema from "@/db/schema";
 import { withTenant, withWallet } from "@/db/with-tenant";
 import { earn } from "@/modules/loyalty/service";
 import { getCard } from "@/modules/loyalty/queries";
 import { issueRecovery } from "@/modules/customers/service";
+import { setShopImage } from "@/modules/media/service";
 import { freshDb, key, makeMember, makeShop, type TestDb } from "./helpers";
 
 let db: TestDb, a: Awaited<ReturnType<typeof makeShop>>, b: typeof a, ma: Awaited<ReturnType<typeof makeMember>>, mb: typeof ma;
@@ -19,11 +21,12 @@ beforeAll(async () => {
   for (const [s, m] of [[a, ma], [b, mb]] as const) {
     await earn(s.staff, { membershipId: m.membershipId, amountCentavos: 50_000, idempotencyKey: key() });
     await issueRecovery(s.staff, m.membershipId);
+    await setShopImage({ tenantId: s.shop.id, userId: crypto.randomUUID() }, "logo", await sharp({ create: { width: 8, height: 8, channels: 3, background: "#fff" } }).png().toBuffer());
   }
 });
 
 describe("shop isolation", () => {
-  it("covers every shop-owned table", () => expect(owned.length).toBe(15));
+  it("covers every shop-owned table", () => expect(owned.length).toBe(16));
   it.each(owned.map((t) => [getTableName(t), t] as const))("%s: unfiltered read shows only own rows", async (_, t) => {
     const col = sql<string>`tenant_id`;
     const all = await db.select({ t: col }).from(t);

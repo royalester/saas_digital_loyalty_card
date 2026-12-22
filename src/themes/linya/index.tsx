@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { Familjen_Grotesk } from "next/font/google";
 import type { Theme } from "../types";
 import type { ShopView } from "../view";
@@ -10,6 +11,7 @@ const face = Familjen_Grotesk({ subsets: ["latin", "latin-ext"], variable: "--l-
 const Picture = ({ shop }: { shop: ShopView }) => (
   <div className="pic" style={shop.photoUrl ? { backgroundImage: `url(${JSON.stringify(shop.photoUrl)})` } : undefined}>
     {!shop.photoUrl && <span aria-hidden="true">{shop.name}</span>}
+    {shop.logoUrl && <Image className="logo" src={shop.logoUrl} alt="" width={64} height={64} unoptimized loading="eager" />}
   </div>
 );
 

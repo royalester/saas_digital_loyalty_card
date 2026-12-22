@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
 import jsQR from "jsqr";
 import { PNG } from "pngjs";
+import sharp from "sharp";
 
 test("owner sets up a shop, a customer joins and claims a reward", async ({ browser }) => {
+  test.setTimeout(120_000); // It walks through every dashboard page and prints six posters.
   const errors: string[] = [];
   const open = async (width?: number) => {
     const p = await (await browser.newContext(width ? { viewport: { width, height: 900 }, isMobile: false } : {})).newPage();
@@ -31,7 +33,17 @@ test("owner sets up a shop, a customer joins and claims a reward", async ({ brow
 
   await owner.getByRole("link", { name: "Card design" }).click();
   await owner.getByText("Resibo").click();
+  // A wide logo with a white background, and a large phone photo lying on its side.
+  const logo = await sharp({ create: { width: 600, height: 300, channels: 3, background: "#fff" } }).composite([{ input: { create: { width: 400, height: 200, channels: 3, background: "#0b6e4f" } } }]).png().toBuffer();
+  const photo = await sharp({ create: { width: 3000, height: 2000, channels: 3, background: "#b0643a" } }).withMetadata({ orientation: 6 }).jpeg().toBuffer();
+  await owner.getByLabel("Logo: choose a picture").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: logo });
+  await expect(owner.getByRole("img", { name: "Current logo" })).toBeVisible();
+  await owner.getByLabel("Shop photo: choose a picture").setInputFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: photo });
+  await expect(owner.getByRole("img", { name: "Current photo" })).toBeVisible();
+  await expect(owner.locator(".preview .hd img")).toBeVisible();
   await owner.screenshot({ path: "test-results/owner-design.png", fullPage: true });
+  await owner.getByLabel("Logo: choose a picture").setInputFiles({ name: "notes.png", mimeType: "image/png", buffer: Buffer.from("not a picture") });
+  await expect(owner.getByRole("alert").filter({ hasText: "Choose a JPG, PNG or WebP picture." })).toBeVisible();
   await owner.getByText("Karatula").click();
   await owner.getByRole("button", { name: "Save design" }).click();
   await expect(owner.getByText(/^Saved\. Customers/)).toBeVisible();
@@ -83,7 +95,7 @@ test("owner sets up a shop, a customer joins and claims a reward", async ({ brow
   const print = await open(559);
   await print.emulateMedia({ media: "print" });
   await print.setViewportSize({ width: 559, height: 794 });
-  for (const slug of ["kape-kanto", "labada-express", "salon-amihan"]) {
+  const poster = async (slug: string, name = slug) => {
     await print.goto("/poster/" + slug);
     await print.evaluate(() => document.fonts.ready);
     const cut = await print.locator(".scr").evaluate((el) => [el, ...el.querySelectorAll(".sky, .pap, .bod")].filter((e) => e.scrollHeight > e.clientHeight + 10 || e.getBoundingClientRect().bottom > 796).map((e) => `${e.className} ${e.scrollHeight}/${e.clientHeight}`));
@@ -92,7 +104,25 @@ test("owner sets up a shop, a customer joins and claims a reward", async ({ brow
     expect(jsQR(new Uint8ClampedArray(png.data), png.width, png.height)?.data).toBe(`http://localhost:3100/s/${slug}`);
     const pdf = await print.pdf({ preferCSSPageSize: true, printBackground: true, path: `test-results/poster-${slug}.pdf` });
     expect(pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g), slug).toHaveLength(1);
+    expect(await print.evaluate(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0)), name).toBe(true);
+  };
+  for (const slug of ["kape-kanto", "labada-express", "salon-amihan"]) await poster(slug);
+  // The shop with a logo and photo, printed in every design.
+  for (const design of ["Resibo", "Linya", "Karatula"]) {
+    await owner.goto("/dashboard/design");
+    await owner.getByText(design, { exact: true }).click();
+    await owner.getByRole("button", { name: "Save design" }).click();
+    await expect(owner.getByText(/^Saved\. Customers/)).toBeVisible();
+    await poster("kape-kanto", `kape-kanto in ${design}`);
+    await print.screenshot({ path: `test-results/poster-logo-${design.toLowerCase()}.png` });
   }
+  await expect(print.locator(".plate img")).toBeVisible();
+  // On the phone card the logo sits on the painted sign.
+  await customer.goto(customer.url());
+  const src = await customer.locator(".sign image").getAttribute("href");
+  const served = await print.request.get(src!);
+  expect([served.status(), served.headers()["content-type"], served.headers()["cache-control"]]).toEqual([200, "image/webp", "public, max-age=31536000, immutable"]);
+  expect((await sharp(await served.body()).metadata()).exif).toBeUndefined();
   const phone = await open(360);
   await phone.goto("/demo");
   await phone.locator("li", { hasText: "Kape Kanto" }).getByRole("button", { name: "Open as owner" }).click();

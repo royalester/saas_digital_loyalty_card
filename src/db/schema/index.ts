@@ -1,8 +1,9 @@
 import { sql } from "drizzle-orm";
 import {
-  boolean, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid,
+  boolean, check, customType, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid,
 } from "drizzle-orm/pg-core";
 
+const bytes = customType<{ data: Uint8Array; driverData: Uint8Array }>({ dataType: () => "bytea" });
 const id = () => uuid("id").primaryKey().defaultRandom();
 const at = (name: string) => timestamp(name, { withTimezone: true });
 const createdAt = () => at("created_at").notNull().defaultNow();
@@ -49,6 +50,17 @@ export const tenants = pgTable("tenants", {
   themeOptions: jsonb("theme_options").$type<ThemeOptions>().notNull().default({}),
   createdAt: createdAt(),
 });
+
+/** The shop's logo and photo, already shrunk and re-saved as WebP. Served publicly by id from /img/[id]. */
+export const shopImages = pgTable("shop_images", {
+  id: id(),
+  tenantId: tenantId(),
+  kind: text("kind", { enum: ["logo", "photo"] }).notNull(),
+  data: bytes("data").notNull(),
+  width: integer("width").notNull(),
+  height: integer("height").notNull(),
+  createdAt: createdAt(),
+}, (t) => [index().on(t.tenantId, t.kind), check("kind", sql`${t.kind} in ('logo', 'photo')`)]);
 
 export const subscriptions = pgTable("subscriptions", {
   tenantId: tenantId().primaryKey(),

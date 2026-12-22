@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const config: NextConfig = {
   serverExternalPackages: ["@electric-sql/pglite"],
+  // Phones shrink pictures before sending them; this leaves room for one that couldn't be shrunk (see MAX_UPLOAD).
+  experimental: { serverActions: { bodySizeLimit: "6mb" } },
   async headers() {
     return [
       {

@@ -1,7 +1,8 @@
+# A leading slash means only the folder at the top of the project. Without it, "design" also hid src/app/dashboard/(shop)/design.
 .env*
-.data
-.git
-design
-tests
-test-results
-playwright-report
+/.data
+/.git
+/design
+/tests
+/test-results
+/playwright-report

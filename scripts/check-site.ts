@@ -18,9 +18,11 @@ const db = await systemDb();
 const browser = await chromium.launch({ channel: "chrome" });
 const ok = (t: string) => console.log("  ok  " + t);
 const errors: string[] = [];
+const pages: import("@playwright/test").Page[] = [];
 const open = async () => {
   const p = await (await browser.newContext({ baseURL: base, viewport: { width: 412, height: 900 } })).newPage();
   p.setDefaultTimeout(20_000);
+  pages.push(p);
   p.on("pageerror", (e) => errors.push(e.message));
   return p;
 };
@@ -46,6 +48,23 @@ try {
   await owner.getByRole("button", { name: "Create my shop" }).click();
   await owner.waitForURL(/\/dashboard\/team/);
   ok("shop opened");
+
+  for (const tab of ["Overview", "Rewards", "Card design", "Customers", "Team"]) {
+    await owner.getByRole("link", { name: tab, exact: true }).click();
+    await expect(owner.getByRole("link", { name: tab, exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(owner.getByText("couldn't find that page")).toHaveCount(0);
+  }
+  ok("every dashboard page opens");
+
+  // Pictures are converted on the server, so this proves the image tool works online too.
+  await owner.goto("/dashboard/design");
+  const logo = await (await import("sharp")).default({ create: { width: 900, height: 600, channels: 3, background: "#0b6e4f" } }).withMetadata({ orientation: 6 }).jpeg().toBuffer();
+  await owner.getByLabel("Logo: choose a picture").setInputFiles({ name: "logo.jpg", mimeType: "image/jpeg", buffer: logo });
+  const src = await owner.getByRole("img", { name: "Current logo" }).getAttribute("src");
+  const served = await owner.request.get(src!);
+  const meta = await (await import("sharp")).default(await served.body()).metadata();
+  assert.deepEqual([served.status(), meta.format, meta.width, meta.height, meta.exif], [200, "webp", 341, 512, undefined]);
+  ok("logo uploaded, shrunk, turned upright and served");
 
   await owner.context().clearCookies();
   await owner.goto("/dashboard/team");
@@ -114,6 +133,10 @@ try {
   await expect(customer.locator("[aria-live=polite]")).toContainText("1 ", { timeout: 20_000 });
   ok("the customer's card updated by itself");
   assert.deepEqual(errors, []);
+} catch (e) {
+  console.error("  FAILED:", e instanceof Error ? e.message.split("\n")[0] : e, errors);
+  for (const [i, p] of pages.entries()) await p.screenshot({ path: `.data/site-fail-${i}.png`, fullPage: true }).catch(() => {});
+  process.exitCode = 1;
 } finally {
   await browser.close();
   // Only the accounts with this run's own email addresses, and what belongs to them.

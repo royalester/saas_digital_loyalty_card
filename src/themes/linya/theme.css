@@ -24,3 +24,4 @@
 .linya .poster .head { font-size: 46px; line-height: .95; letter-spacing: -.045em; font-weight: 500; }
 .linya .poster .qr { width: 170px; }
 .linya .poster .line { margin: 8px 0; }
+.linya .pic .logo { position: absolute; top: 14px; left: 14px; width: 64px; height: 64px; object-fit: contain; background: #fff; padding: 6px; border-radius: 2px; }

@@ -30,14 +30,22 @@ export function signLines(name: string): string[] {
 }
 const fit = (text: string, max: number) => Math.min(max, Math.floor(284 / (text.length * 0.8)));
 
-export function Sign({ name }: { name: string }) {
-  const arc = useId();
+/** With a logo, the sign grows by a band at the top holding the logo on a round enamel plate. */
+export function Sign({ name, logo }: { name: string; logo?: string }) {
+  const arc = useId(), plate = useId();
+  const lift = logo ? 62 : 0;
   const [top, bottom] = signLines(name) as [string, string?];
   const s1 = fit(top, 52), s2 = bottom ? fit(bottom, 50) : 0;
   const y = bottom ? 82 : 112;
   return (
-    <svg className="sign" viewBox="0 0 320 184" role="img" aria-label={name}>
-      <rect width="320" height="184" fill="var(--ac)" />
+    <svg className="sign" viewBox={`0 0 320 ${184 + lift}`} role="img" aria-label={name}>
+      <rect width="320" height={184 + lift} fill="var(--ac)" />
+      {logo && (<>
+        <clipPath id={plate}><circle cx="160" cy="44" r="27" /></clipPath>
+        <circle cx="164" cy="49" r="35" fill={INK} /><circle cx="160" cy="44" r="35" fill="#ffd52e" stroke={INK} strokeWidth="3" />
+        <circle cx="160" cy="44" r="27" fill="#fff" /><image href={logo} x="133" y="17" width="54" height="54" clipPath={`url(#${plate})`} preserveAspectRatio="xMidYMid meet" />
+      </>)}
+      <g transform={`translate(0 ${lift})`}>
       <path d={rays} opacity=".12" />
       <path id={arc} d={`M18 ${y}Q160 ${y - 48} 302 ${y}`} fill="none" />
       <g className="big" textAnchor="middle" strokeLinejoin="round">
@@ -54,6 +62,7 @@ export function Sign({ name }: { name: string }) {
       </g>
       <Star x={24} y={24} /><Star x={296} y={24} /><Star x={160} y={170} s={0.8} />
       <Curl x={100} y={174} f={-1} /><Curl x={220} y={174} f={1} />
+      </g>
     </svg>
   );
 }

@@ -32,7 +32,9 @@ try {
   const same = await Promise.all(Array.from({ length: 20 }, () => earn(a.actor, { membershipId: a.card, quantityMilli: 1000, idempotencyKey: key })));
   assert.equal(same.filter((r) => !r.repeated).length, 1);
   ok("20 identical taps at once add one stamp");
-  await Promise.all(Array.from({ length: 9 }, () => earn(a.actor, { membershipId: a.card, quantityMilli: 1000, idempotencyKey: crypto.randomUUID() })));
+  // allSettled: if one fails, the rest still finish before cleanup starts.
+  const nine = await Promise.allSettled(Array.from({ length: 9 }, () => earn(a.actor, { membershipId: a.card, quantityMilli: 1000, idempotencyKey: crypto.randomUUID() })));
+  assert.deepEqual(nine.filter((r) => r.status === "rejected"), []);
   const [reward] = await db.select().from(s.rewards).where(eq(s.rewards.tenantId, a.actor.tenantId));
   const two = await Promise.allSettled([1, 2].map(() => redeem(a.actor, { membershipId: a.card, rewardId: reward!.id, idempotencyKey: crypto.randomUUID() })));
   assert.deepEqual(two.map((r) => r.status).sort(), ["fulfilled", "rejected"]);
@@ -49,7 +51,7 @@ try {
   ok("history can't be edited");
 
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL!, anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-  for (const t of ["memberships", "staff", "tenants", "wallet_sessions", "ledger_entries", "plans"]) {
+  for (const t of ["memberships", "staff", "tenants", "wallet_sessions", "ledger_entries", "plans", "shop_images"]) {
     const r = await fetch(`${base}/rest/v1/${t}?select=*&limit=1`, { headers: { apikey: anon, Authorization: `Bearer ${anon}` } });
     const body = await r.text();
     assert(!r.ok || body === "[]", `${t} is readable from the public API`);
@@ -58,6 +60,9 @@ try {
   const t0 = performance.now();
   await earn(b.actor, { membershipId: b.card, quantityMilli: 1000, idempotencyKey: crypto.randomUUID() });
   console.log(`  one stamp took ${Math.round(performance.now() - t0)} ms from this computer`);
+} catch (e) {
+  console.error("  FAILED:", e);
+  process.exitCode = 1;
 } finally {
   if (shops.length) await db.delete(s.tenants).where(and(inArray(s.tenants.id, shops)));
   if (wallets.length) await db.delete(s.wallets).where(inArray(s.wallets.id, wallets));

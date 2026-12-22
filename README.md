@@ -186,7 +186,7 @@ There is no existing code to reuse; the project folder is empty.
 | 1 Shops and isolation | Done. Owners sign up with an invite code during the pilot. Password reset needs an email service |
 | 2 Loyalty engine | Rules, ledger, rewards, levels and the owner's editor done |
 | 3 Customer and staff | Join, wallet, live card, PIN, scanner, earn, redeem, undo and card transfer done. Test version online at https://konekplus-loyalty.vercel.app. Real-phone testing to do |
-| 4 Owner tools | Overview, customers, win-back texts, team, phones, card design and poster done. Photo upload and CSV export to do |
+| 4 Owner tools | Overview, customers, win-back texts, team, phones, card design, logo and photo upload, and poster done. CSV export to do |
 | 5-6 | Not started |
 
 ## Run it on your computer

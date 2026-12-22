@@ -4,6 +4,9 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { run, type Result } from "@/lib/action";
 import { requireOwner, signOutOwner } from "@/lib/owner-session";
+import { AppError } from "@/lib/errors";
+import { limit } from "@/lib/rate-limit";
+import * as media from "@/modules/media/service";
 import * as owners from "@/modules/owners/service";
 import { addStaff, createPairing, revokeDevice } from "@/modules/staff/service";
 
@@ -40,3 +43,18 @@ export async function signOut() {
   await signOutOwner();
   redirect("/dashboard/sign-in");
 }
+
+const imageKind = z.enum(["logo", "photo"]);
+/** Returns the picture's new address so the preview can show it straight away. */
+export async function uploadImage(kind: string, f: FormData): Promise<Result<string>> {
+  const o = await requireOwner();
+  const r = await run(async () => {
+    const file = f.get("file");
+    if (!(file instanceof File) || !file.size) throw new AppError("input", "Choose a picture first.");
+    await limit("image", o.tenantId, 30, 3600);
+    return media.setShopImage(o, imageKind.parse(kind), new Uint8Array(await file.arrayBuffer()));
+  });
+  if (r.ok) revalidatePath("/dashboard", "layout");
+  return r;
+}
+export const removeImage = async (kind: string) => save("Removed.", (o) => media.removeShopImage(o, imageKind.parse(kind)));

@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { Bowlby_One, Figtree } from "next/font/google";
 import type { Theme } from "../types";
 import { BigEmblem, Mark, Sign } from "./art";
@@ -12,7 +13,7 @@ export const karatula: Theme = {
   className: `karatula ${sign.variable} ${text.variable}`,
   joinText: { title: "Sali na, suki!", name: "Pangalan", phone: "Mobile number", submit: "Kunin ang card", privacy: (s) => `Pumapayag ako sa privacy notice ng ${s}.` },
   Join: ({ shop, rule, children }) => (<>
-    <Sign name={shop.name} /><div className="pin" />
+    <Sign name={shop.name} logo={shop.logoUrl} /><div className="pin" />
     <div className="sky frm">{children}</div><div className="pin" />
     <div className="yel"><strong>{rule}</strong></div>
   </>),
@@ -21,7 +22,7 @@ export const karatula: Theme = {
     const cost = goal?.cost ?? 10;
     const free = balance >= cost;
     return (<>
-      <Sign name={view.shop.name} /><div className="pin" />
+      <Sign name={view.shop.name} logo={view.shop.logoUrl} /><div className="pin" />
       <div className="sky">
         {view.kind === "stamps" && cost <= MAX_MARKS ? (
           <div className="cups" style={{ gridTemplateColumns: `repeat(${cost % 4 === 0 && cost <= 8 ? 4 : 5},1fr)` }}>
@@ -44,9 +45,13 @@ export const karatula: Theme = {
     <div className="sky"><BigEmblem emblem={view.shop.emblem} /></div><div className="pin" />
     <div className="acc"><p className="big">{reward.details || "Libre para sa suki"}</p><p>Ipakita ang card sa staff.<br />{reward.cost} {view.kind} ang gagamitin.</p></div>
   </>),
+  // On paper the QR code needs the room, so the logo moves from the sign to the bottom strip.
   Poster: ({ shop, offer, qr }) => (<>
     <Sign name={shop.name} /><div className="pin" />
     <div className="sky poster"><p className="big">{offer[0]}<br />{offer[1]}</p><div className="qr">{qr}</div></div><div className="pin" />
-    <div className="yel"><p className="big">I-scan para sumali</p><strong>Walang app na ida-download</strong></div>
+    <div className={`yel${shop.logoUrl ? " badge" : ""}`}>
+      {shop.logoUrl && <span className="plate"><Image src={shop.logoUrl} alt="" width={64} height={64} unoptimized loading="eager" /></span>}
+      <div><p className="big">I-scan para sumali</p><strong>Walang app na ida-download</strong></div>
+    </div>
   </>),
 };
