@@ -17,8 +17,20 @@ async function connect(): Promise<Db> {
   }
   // Browser tests run the production build on a throwaway database by naming PGLITE_DIR explicitly.
   if (process.env.NODE_ENV === "production" && !process.env.PGLITE_DIR) throw new Error("A hosted database is required in production.");
-  const [{ PGlite }, { drizzle }] = await Promise.all([import("@electric-sql/pglite"), import("drizzle-orm/pglite")]);
-  return drizzle(new PGlite(process.env.PGLITE_DIR ?? "./.data/pglite"), { schema }) as unknown as Db;
+  const [{ PGlite }, { drizzle }, { migrate }, { mkdirSync }, path] = await Promise.all([
+    import("@electric-sql/pglite"),
+    import("drizzle-orm/pglite"),
+    import("drizzle-orm/pglite/migrator"),
+    import("node:fs"),
+    import("node:path"),
+  ]);
+  const dir = path.resolve(process.env.PGLITE_DIR ?? ".data/pglite");
+  // PGlite creates only the last folder itself, so a fresh checkout would fail without this.
+  mkdirSync(path.dirname(dir), { recursive: true });
+  const db = drizzle(new PGlite(dir), { schema });
+  // The local database sets itself up, so `pnpm dev` works without running `pnpm db:migrate` first.
+  await migrate(db, { migrationsFolder: path.resolve("src/db/migrations") });
+  return db as unknown as Db;
 }
 
 /** Unrestricted connection. Use only for work that is not owned by one shop. */
