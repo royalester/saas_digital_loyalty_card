@@ -43,6 +43,7 @@ const fil: Record<string, string> = {
   "The PIN must be 4 digits.": "Dapat 4 na numero ang PIN.",
   "Wrong PIN.": "Mali ang PIN.",
   "This shop can't accept new cards right now. Please ask the staff.": "Hindi pa makatanggap ng bagong card ang tindahan ngayon. Pakitanong sa staff.",
+  "Stamps are paused because this shop's plan has ended. The owner can renew it. Customers can still claim rewards they already have.": "Naka-pause ang stamps dahil tapos na ang plan ng tindahan. Puwede itong i-renew ng may-ari. Puwede pa ring i-claim ng customers ang rewards na meron na sila.",
   "Too many tries. Please wait a few minutes.": "Sobrang dami ng subok. Maghintay ng ilang minuto.",
   "Enter a reason.": "Maglagay ng dahilan.",
   "This code was already used or has expired. Ask the staff for a new one.": "Nagamit na o expired na ang code. Humingi ng bago sa staff.",

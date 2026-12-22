@@ -4,7 +4,7 @@ import { dates, getT } from "@/i18n/server";
 import { requireOwner } from "@/lib/owner-session";
 import { peso } from "@/lib/numbers";
 import { acceptsBank, acceptsGcash, billingStatus, MONTH_CHOICES, paymentSettings } from "@/modules/billing/service";
-import { GRACE_DAYS } from "@/modules/billing/entitlements";
+import { GRACE_DAYS, STAMP_GRACE_DAYS } from "@/modules/billing/entitlements";
 import { PaymentForm } from "./payment-form";
 
 export default async function Billing() {
@@ -13,8 +13,8 @@ export default async function Billing() {
   const g = t.owner.billing;
   const planName = b.state === "free" ? "Free" : (b.plans.find((p) => p.id === b.sub?.planId)?.name ?? b.plan.name);
   const end = b.sub?.endsAt ? d.long.format(b.sub.endsAt) : null;
-  const [title, sub] = b.state === "trial" ? [g.trial(planName, end ?? ""), g.trialText] : b.state === "active" ? [g.active(planName, end), g.activeText]
-    : b.state === "grace" ? [g.grace(planName, end ?? ""), g.graceText(GRACE_DAYS)] : [g.free, g.freeText];
+  const [title, sub] = b.state === "trial" ? [g.trial(planName, end ?? ""), g.trialText(STAMP_GRACE_DAYS)] : b.state === "active" ? [g.active(planName, end), g.activeText]
+    : b.state === "grace" ? [g.grace(planName, end ?? ""), g.graceText(GRACE_DAYS)] : [g.free, g.freeText(STAMP_GRACE_DAYS)];
   const paid = b.plans.filter((p) => p.priceCentavos > 0);
   const methods = [acceptsGcash(settings) && "gcash", acceptsBank(settings) && "bank"].filter(Boolean) as ("gcash" | "bank")[];
   return (

@@ -23,10 +23,16 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     { href: "/dashboard/billing", label: n.plan, icon: "plan", tour: "nav-billing", badge: plan.urgent ? "!" : undefined },
     { href: "/help#owner", label: n.help, icon: "help", tour: "nav-help" },
   ] as const;
+  const { stamps } = plan;
   const reminder = shop.suspendedAt ? <Notice ok={false}>{t.owner.paused(shop.suspendReason)}</Notice>
-    : plan.urgent ? (
+    : stamps.paused ? (
+      <div className="flex flex-wrap items-center justify-between gap-3 border-2 border-[#a30f1d] bg-white p-4 font-bold">
+        <span>{t.owner.stampsPaused(stamps.members, stamps.limit!)}</span>
+        <Link href="/dashboard/billing" className="underline">{t.owner.seePlans}</Link>
+      </div>
+    ) : plan.urgent ? (
       <div className="flex flex-wrap items-center justify-between gap-3 bg-[#ffd52e] p-4 font-bold">
-        <span>{plan.state === "grace" ? t.owner.graceEnds(d.long.format(plan.graceEnds!)) : t.owner.trialEnds(plan.daysLeft ?? 0, d.long.format(plan.endsAt!))}</span>
+        <span>{stamps.pausesAt ? t.owner.stampsPauseOn(stamps.members, stamps.limit!, d.long.format(stamps.pausesAt)) : plan.state === "grace" ? t.owner.graceEnds(d.long.format(plan.graceEnds!)) : t.owner.trialEnds(plan.daysLeft ?? 0, d.long.format(plan.endsAt!))}</span>
         <Link href="/dashboard/billing" className="underline">{t.owner.seePlans}</Link>
       </div>
     ) : null;

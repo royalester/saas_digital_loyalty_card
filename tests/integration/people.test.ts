@@ -1,12 +1,14 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import * as schema from "@/db/schema";
-import { withWallet } from "@/db/with-tenant";
+import { withTenant, withWallet } from "@/db/with-tenant";
 import { limit } from "@/lib/rate-limit";
 import { readCard, readStaff, signCard, signStaff } from "@/lib/tokens";
 import { createWallet, issueRecovery, joinShop, redeemRecovery, walletFromToken } from "@/modules/customers/service";
 import { getCard } from "@/modules/loyalty/queries";
-import { earn } from "@/modules/loyalty/service";
+import { planNotice } from "@/modules/billing/service";
+import { earn, redeem } from "@/modules/loyalty/service";
+import { listRewards } from "@/modules/programs/queries";
 import { createPairing, deviceFromToken, pairDevice, revokeDevice, verifyPin } from "@/modules/staff/service";
 import { createShop } from "@/modules/tenants/service";
 import { freshDb, key, makeMember, makeShop, type TestDb } from "./helpers";
@@ -36,6 +38,34 @@ describe("joining", () => {
     await makeMember(s.shop.id);
     await sub(s.shop.id, { endsAt: new Date(Date.now() - 8 * 86_400_000) });
     await expect(makeMember(s.shop.id)).rejects.toMatchObject({ code: "plan_members" });
+  });
+  it("over the Free limit, stamps pause 30 days after the plan ends; rewards and data stay", async () => {
+    const DAY = 86_400_000, now = Date.now();
+    const s = await makeShop("cafe"), m = await makeMember(s.shop.id);
+    for (let i = 0; i < 10; i++) await earn(s.staff, { membershipId: m.membershipId, idempotencyKey: key() }, new Date(now - (60 - i) * DAY));
+    await db.insert(schema.memberships).values(Array.from({ length: 50 }, (_, i) => ({ tenantId: s.shop.id, name: "n", phone: `q${i}` })));
+    const stamp = (at = now) => earn(s.staff, { membershipId: m.membershipId, idempotencyKey: key() }, new Date(at));
+
+    await sub(s.shop.id, { isTrial: false, endsAt: new Date(now - 29 * DAY) });
+    expect((await stamp()).balance).toBe(11);
+    const soon = await planNotice(s.shop.id);
+    expect(soon).toMatchObject({ urgent: true, stamps: { paused: false, members: 51, limit: 50 } });
+    expect(soon.stamps.pausesAt!.getTime()).toBe(now + DAY);
+
+    await sub(s.shop.id, { endsAt: new Date(now - 31 * DAY) });
+    await expect(stamp(now + 3_600_000)).rejects.toMatchObject({ code: "plan_stamps_paused" });
+    expect((await planNotice(s.shop.id)).stamps.paused).toBe(true);
+    const [reward] = await withTenant(s.shop.id, (tx) => listRewards(tx, s.shop.id));
+    expect((await redeem(s.staff, { membershipId: m.membershipId, rewardId: reward!.id, idempotencyKey: key() })).balance).toBe(1);
+
+    await sub(s.shop.id, { endsAt: new Date(now + 30 * DAY) }); // paid again
+    expect((await stamp(now + 7_200_000)).balance).toBe(2);
+  });
+  it("shops within the Free limit keep stamping after their plan ends", async () => {
+    const s = await makeShop("cafe"), m = await makeMember(s.shop.id);
+    await sub(s.shop.id, { endsAt: new Date(Date.now() - 365 * 86_400_000) });
+    expect((await earn(s.staff, { membershipId: m.membershipId, idempotencyKey: key() })).balance).toBe(1);
+    expect((await planNotice(s.shop.id)).stamps.pausesAt).toBeNull();
   });
   it("two shops with the same name both work", async () => {
     const mk = () => createShop({ name: "Kape Ñiño!", shopType: "cafe", ownerUserId: crypto.randomUUID() });

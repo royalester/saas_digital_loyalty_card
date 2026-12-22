@@ -5,6 +5,7 @@ import { balances, ledgerEntries, rewards } from "@/db/schema";
 import { withTenant } from "@/db/with-tenant";
 import { AppError } from "@/lib/errors";
 import { audit } from "@/modules/audit/service";
+import { assertCanStamp } from "@/modules/billing/entitlements";
 import { computeEarn, pickTier, unitsToExpire, type EarnEvent } from "@/modules/programs/engine";
 import { getActiveProgram, listTiers } from "@/modules/programs/queries";
 import { unitName } from "@/modules/programs/schema";
@@ -65,6 +66,7 @@ export function earn(actor: Actor, input: Base & EarnEvent & { approvedById?: st
     const b = await lockBalance(tx, tenantId, input.membershipId);
     const repeat = await findRepeat(tx, tenantId, "earn", input);
     if (repeat) return { entry: repeat, balance: b.units, repeated: true };
+    await assertCanStamp(tx, tenantId, now);
 
     const { config, versionId } = await getActiveProgram(tx, tenantId);
     const tier = await currentTier(tx, tenantId, input.membershipId, now);

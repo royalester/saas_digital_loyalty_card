@@ -7,7 +7,7 @@ import { withTenant } from "@/db/with-tenant";
 import { AppError } from "@/lib/errors";
 import { audit } from "@/modules/audit/service";
 import { prepareImage } from "@/modules/media/service";
-import { getEntitlements, GRACE_DAYS } from "./entitlements";
+import { getEntitlements, GRACE_DAYS, stampingStatus } from "./entitlements";
 
 export const MONTH_CHOICES = [1, 3, 6, 12] as const;
 const DAY = 86_400_000;
@@ -131,12 +131,13 @@ export async function rejectPayment(adminUserId: string, paymentId: string, note
   });
 }
 
-/** For the reminder at the top of every owner page: a trial about to end, or a paid plan in its grace period. */
+/** For the reminder at the top of every owner page: a trial about to end, a paid plan in its grace period, or stamps about to pause. */
 export const planNotice = (tenantId: string, now = new Date()) => withTenant(tenantId, async (tx) => {
   const [sub] = await tx.select({ endsAt: subscriptions.endsAt, isTrial: subscriptions.isTrial }).from(subscriptions).where(eq(subscriptions.tenantId, tenantId));
   const state = billingState(sub, now);
   const end = sub?.endsAt ?? null;
   const daysLeft = end ? Math.ceil((end.getTime() - now.getTime()) / DAY) : null;
   const graceEnds = end && state === "grace" ? new Date(end.getTime() + GRACE_DAYS * DAY) : null;
-  return { state, endsAt: end, daysLeft, graceEnds, urgent: (state === "trial" && daysLeft !== null && daysLeft <= 3) || state === "grace" };
+  const stamps = await stampingStatus(tx, tenantId, now);
+  return { state, endsAt: end, daysLeft, graceEnds, stamps, urgent: (state === "trial" && daysLeft !== null && daysLeft <= 3) || state === "grace" || !!stamps.pausesAt };
 });
