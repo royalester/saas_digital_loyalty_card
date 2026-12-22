@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import jsQR from "jsqr";
 import { PNG } from "pngjs";
@@ -84,6 +85,12 @@ test("owner sets up a shop, a customer joins and claims a reward", async ({ brow
   await expect(owner.getByText("claimed Free cookie")).toBeVisible();
   await owner.goto("/dashboard/customers?q=carlo");
   await expect(owner.getByText("0917 555 0177")).toBeVisible();
+  const [file] = await Promise.all([owner.waitForEvent("download"), owner.getByRole("link", { name: "Download CSV" }).click()]);
+  expect(file.suggestedFilename()).toMatch(/^kape-kanto-customers-\d{4}-\d\d-\d\d\.csv$/);
+  const csv = readFileSync((await file.path())!, "utf8");
+  expect(csv.split("\r\n").slice(0, 2)).toEqual(["\uFEFFName,Mobile number,Stamps,Joined,Last visit,Agreed to offers", expect.stringMatching(/^Carlo,0917 555 0177,1,\d{4}-\d\d-\d\d,\d{4}-\d\d-\d\d,(Yes|No)$/)]);
+  const stranger = await (await browser.newContext()).request.get("/dashboard/customers/export", { maxRedirects: 0 });
+  expect([stranger.status(), stranger.headers().location]).toEqual([307, "/dashboard/sign-in"]);
 
   await owner.getByRole("link", { name: "Team" }).click();
   await owner.locator("li", { hasText: "Bea" }).getByRole("button", { name: "Remove" }).click();

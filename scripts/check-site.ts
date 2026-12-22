@@ -132,6 +132,10 @@ try {
   ok(`staff added a stamp in ${Math.round(performance.now() - t0)} ms`);
   await expect(customer.locator("[aria-live=polite]")).toContainText("1 ", { timeout: 20_000 });
   ok("the customer's card updated by itself");
+  await owner.goto("/dashboard/customers");
+  const [file] = await Promise.all([owner.waitForEvent("download"), owner.getByRole("link", { name: "Download CSV" }).click()]);
+  assert.match(readFileSync((await file.path())!, "utf8"), /\r\nCheck,0917 555 0100,1,\d{4}-\d\d-\d\d,\d{4}-\d\d-\d\d,No\r\n$/);
+  ok("customer list downloads as CSV");
   assert.deepEqual(errors, []);
 } catch (e) {
   console.error("  FAILED:", e instanceof Error ? e.message.split("\n")[0] : e, errors);

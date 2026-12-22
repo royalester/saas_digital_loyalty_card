@@ -6,7 +6,7 @@ import { createWallet, joinShop } from "@/modules/customers/service";
 import { earn, redeem, reverse } from "@/modules/loyalty/service";
 import * as owners from "@/modules/owners/service";
 import { getActiveProgram } from "@/modules/programs/queries";
-import { customers, manilaToday, overview } from "@/modules/reports/queries";
+import { customers, exportCustomers, manilaToday, overview } from "@/modules/reports/queries";
 import { verifyPin } from "@/modules/staff/service";
 import { freshDb, key, makeMember, makeShop, type TestDb } from "./helpers";
 
@@ -80,6 +80,18 @@ describe("reports", () => {
     expect(await find("0917 555 0199")).toEqual([["Ben", false]]);
     expect(await find("%")).toEqual([]);
     expect(await find("' or 1=1 --")).toEqual([]);
+  });
+  it("export the filtered list with a readable header, and log who took it", async () => {
+    const s = await makeShop("salon"), join = async (name: string, phone: string, marketing: boolean) => joinShop(s.shop.id, (await createWallet()).walletId, { name, phone, privacy: true, marketing });
+    await join("=cmd()", "09175550111", true); await join("Lea", "09175550122", false);
+    const all = await exportCustomers(s.shop.id, {}, "owner:test");
+    expect(all[0]).toEqual(["Name", "Mobile number", "Points", "Joined", "Last visit", "Agreed to offers"]);
+    expect(all.slice(1).map((r) => [r[0], r[1], r[2], r[4], r[5]])).toEqual([["Lea", "0917 555 0122", 0, "", "No"], ["=cmd()", "0917 555 0111", 0, "", "Yes"]]);
+    expect(all[1]![3]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(await exportCustomers(s.shop.id, { search: "lea" }, "owner:test")).toHaveLength(2);
+    expect(await exportCustomers(a.shop.id, { search: "lea" }, "owner:test")).toHaveLength(1); // another shop: header only
+    const log = await db.select().from(schema.auditLogs).where(eq(schema.auditLogs.tenantId, s.shop.id));
+    expect(log.filter((l) => l.action === "customers.exported").map((l) => l.detail)).toEqual([{ count: 2, search: null, inactiveDays: null }, { count: 1, search: "lea", inactiveDays: null }]);
   });
   it("today starts at midnight in Manila", () => {
     expect(manilaToday(Date.parse("2026-12-21T15:59:00Z")).toISOString()).toBe("2026-12-20T16:00:00.000Z");

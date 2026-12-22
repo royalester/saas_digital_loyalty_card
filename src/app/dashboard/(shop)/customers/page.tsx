@@ -13,10 +13,10 @@ export default async function Customers({ searchParams }: Props) {
   const inactive = [30, 60, 90].find((n) => String(n) === p.inactive);
   const page = Math.min(10_000, Math.max(0, Number.parseInt(String(p.page ?? "0"), 10) || 0));
   const { rows, more } = await customers(tenantId, { search: q, inactiveDays: inactive, page });
-  const link = (change: { inactive?: number; page?: number }) => {
+  const link = (change: { inactive?: number; page?: number }, path = "/dashboard/customers") => {
     const s = new URLSearchParams();
     for (const [k, v] of Object.entries({ q, inactive, ...change })) if (v) s.set(k, String(v));
-    return `/dashboard/customers?${s}`;
+    return `${path}?${s}`;
   };
   const text = encodeURIComponent(`Hi! Miss ka na namin sa ${shop.name}. Balik ka soon, naghihintay ang loyalty card mo!`);
   const empty = q ? "No customers match that search." : inactive ? `Nobody has been away for ${inactive} days or more.` : "No customers yet. Put your poster on the counter to get started.";
@@ -34,6 +34,7 @@ export default async function Customers({ searchParams }: Props) {
             {inactive && (c.canText ? <a className={outline} href={`sms:${c.phone}?body=${text}`}>Text</a> : <span className="w-24 text-[15px]">Didn&apos;t agree to offers</span>)}</span>
         </li>))}</ul> : <p className="text-lg">{empty}</p>}
       {inactive && rows.length > 0 && <p>Text opens a ready message on your phone. Your mobile plan&apos;s usual charges apply.</p>}
+      {rows.length > 0 && <p><a className={outline} href={link({}, "/dashboard/customers/export")} download>Download CSV</a> <span className="ml-2 text-[15px]">{q || inactive ? "Just the customers shown by this search or filter." : "All your customers."} Opens in Excel or Google Sheets. Keep it private.</span></p>}
       <div className="flex gap-2">{page > 0 && <Link className={outline} href={link({ page: page - 1 })}>Back</Link>}{more && <Link className={outline} href={link({ page: page + 1 })}>Next</Link>}</div>
     </div>
   );
