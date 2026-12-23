@@ -7,6 +7,7 @@ import { AppError } from "@/lib/errors";
 import { limit } from "@/lib/rate-limit";
 import { currentWallet } from "@/lib/session";
 import { removeMyCard, setMyOffers } from "@/modules/customers/service";
+import { deleteMyReview, saveMyReview } from "@/modules/reviews/service";
 
 /** Only the phone that holds the card can change it: the service checks the wallet again inside the write. */
 async function onMyCard(membershipId: string, work: (wallet: string, id: string) => Promise<void>) {
@@ -28,5 +29,24 @@ export async function cardOffers(membershipId: string, on: boolean): Promise<Res
   return run(async () => {
     await onMyCard(membershipId, (w, id) => setMyOffers(w, id, on === true));
     return "";
+  });
+}
+
+/** A review waits for the shop's approval, so a few a day per phone is plenty. */
+export async function saveReview(membershipId: string, form: { rating: number; body: string }): Promise<Result<string>> {
+  const t = await getT();
+  return run(async () => {
+    await onMyCard(membershipId, async (w, id) => {
+      await limit("review", w, 10, 86_400);
+      await saveMyReview(w, id, form);
+    });
+    return t.reviews.card.sent;
+  });
+}
+export async function deleteReview(membershipId: string): Promise<Result<string>> {
+  const t = await getT();
+  return run(async () => {
+    await onMyCard(membershipId, deleteMyReview);
+    return t.reviews.card.removed;
   });
 }

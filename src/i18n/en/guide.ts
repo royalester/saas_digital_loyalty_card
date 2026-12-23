@@ -23,6 +23,7 @@ export const help = {
     ["I changed or lost my phone", "Your stamps are safe. Visit the shop and ask the staff to move your card. They show a QR code that you scan with your new phone."],
     ["Who can see my number?", "Only the shop you joined. Staff see only the last 4 digits. Tap Privacy at the bottom of any page to read how your data is used."],
     ["How do I stop offer texts?", "Open your card and scroll to Your details and privacy. Tap Turn off next to Offer texts. Your stamps aren't affected."],
+    ["How do I review a shop?", "After your first visit, open your card and find Rate your visit. Pick the stars, add a few words if you like, and post. The shop approves it before it's shown, with your first name and last initial."],
     ["How do I delete my card?", "Open the card and tap Remove this card at the bottom. Your name and number are erased from that shop. Your stamps there are lost, so claim any ready reward first."],
   ] satisfies QA[],
   staff: [
@@ -40,6 +41,7 @@ export const help = {
     ["How do I find a customer?", "Use Find a customer at the top of any page. Type a name or a few digits of their number."],
     ["How do I invite back quiet customers?", "On Customers, tap Away 30+ days. Customers who agreed to offers have a Text button that opens a ready message."],
     ["How do I pay for a plan?", "Open Plan, send the amount by GCash or bank transfer, then fill in the form with the reference number and a screenshot."],
+    ["How do reviews work?", "Customers can review your shop after a visit. New reviews wait under Reviews until you tap Show it. Shown reviews appear on your join page and your public reviews page, which you can share."],
     ["A customer asked to be deleted", "Find the customer, open them, and tap Remove customer under Privacy. Their name and number are erased; their visits stay in your totals without a name."],
     ["What must I do about privacy?", "Use customer details only for your loyalty card. Text only customers who agreed to offers, and stop when asked. Help customers who ask to see, fix or delete their details. The Terms page explains the rest."],
   ] satisfies QA[],

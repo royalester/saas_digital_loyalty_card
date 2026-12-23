@@ -4,7 +4,7 @@ const s = (n: number, word: string, many = word + "s") => `${n} ${n === 1 ? word
 
 /** The shop owner's dashboard. */
 export const owner = {
-  nav: { label: "Shop menu", home: "Home", customers: "Customers", rewards: "Rewards", design: "Card design", team: "Team", plan: "Plan", help: "Help" },
+  nav: { label: "Shop menu", home: "Home", customers: "Customers", rewards: "Rewards", design: "Card design", team: "Team", reviews: "Reviews", plan: "Plan", help: "Help" },
   find: { label: "Find a customer", placeholder: "Find a customer: name or number" },
   paused: (reason: string | null) => `Konek+ has paused this shop${reason ? `: ${reason}` : ""}. Customers can still see their cards, but staff can't add stamps and new customers can't join. Please contact Konek+.`,
   trialEnds: (days: number, date: string): string => (days <= 0 ? `Your free trial ends today (${date}).` : `Your free trial ends in ${s(days, "day")}, on ${date}.`),
@@ -26,6 +26,8 @@ export const owner = {
     imageRemoved: "Removed.",
     paymentSent: "Thanks! We'll check your payment, usually within a day. Your plan updates here once it's approved.",
     undone: "Undone. The customer's card is updated.",
+    reviewShown: "Shown on your public page.",
+    reviewHidden: "Hidden from your public page.",
     customerRemoved: "Customer removed. Their name and number are erased.",
     offersOn: "Offer texts turned on.",
     offersOff: "Offer texts turned off.",

@@ -7,6 +7,7 @@ import { localPhone } from "@/lib/phone";
 import { currentWallet } from "@/lib/session";
 import { signCard } from "@/lib/tokens";
 import { getCard } from "@/modules/loyalty/queries";
+import { myReview } from "@/modules/reviews/service";
 import { toCardView } from "@/themes/view";
 
 /** Returns null unless this phone holds the card. */
@@ -28,4 +29,11 @@ export async function loadPrivacy(id: string) {
     const [offer] = await tx.select({ id: consents.id }).from(consents).where(and(eq(consents.membershipId, id), eq(consents.kind, "marketing"), isNull(consents.withdrawnAt)));
     return { ...m, phone: localPhone(m.phone), offers: !!offer };
   });
+}
+
+/** Whether this card can be reviewed yet, and the review if there is one. */
+export async function loadReview(id: string) {
+  const wallet = await currentWallet();
+  if (!wallet || !z.uuid().safeParse(id).success) return null;
+  return myReview(wallet, id).catch(() => null);
 }

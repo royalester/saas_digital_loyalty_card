@@ -138,8 +138,8 @@ test("every screen fits small phones, big screens and 200% zoom", async ({ brows
     const visitor = watch(await newPage(browser, size), errors);
     await visitor.context().addCookies(await seed.context().cookies());
     const pages: [Page, string[]][] = [
-      [visitor, ["/", "/help", "/privacy", "/privacy?shop=salon-amihan", "/terms", "/s/salon-amihan", "/wallet", card, "/nope"]],
-      [watch(await owner(browser, size), errors), ["/dashboard", "/dashboard/customers", "/dashboard/rewards", "/dashboard/design", "/dashboard/team", "/dashboard/billing"]],
+      [visitor, ["/", "/help", "/privacy", "/privacy?shop=salon-amihan", "/terms", "/s/salon-amihan", "/s/salon-amihan/reviews", "/wallet", card, "/nope"]],
+      [watch(await owner(browser, size), errors), ["/dashboard", "/dashboard/customers", "/dashboard/rewards", "/dashboard/design", "/dashboard/team", "/dashboard/reviews", "/dashboard/billing"]],
       [watch(await boss(browser, size), errors), ["/admin", "/admin/shops", "/admin/payments", "/admin/log", "/admin/settings"]],
     ];
     for (const [p, paths] of pages) {
@@ -197,8 +197,8 @@ test("Filipino everywhere, with nothing left blank", async ({ browser }) => {
       await expect(p.getByTestId("lang-switch").first(), path).toHaveAccessibleName(/Read in English/);
     }
   };
-  await check(await fil(await newPage(browser)), ["/", "/help", "/privacy", "/terms", "/s/salon-amihan", "/wallet", "/nope"]);
-  await check(await fil(await owner(browser)), ["/dashboard", "/dashboard/customers", "/dashboard/rewards", "/dashboard/design", "/dashboard/team", "/dashboard/billing"]);
+  await check(await fil(await newPage(browser)), ["/", "/help", "/privacy", "/terms", "/s/salon-amihan", "/s/salon-amihan/reviews", "/wallet", "/nope"]);
+  await check(await fil(await owner(browser)), ["/dashboard", "/dashboard/customers", "/dashboard/rewards", "/dashboard/design", "/dashboard/team", "/dashboard/reviews", "/dashboard/billing"]);
   await check(await fil(await boss(browser)), ["/admin", "/admin/shops", "/admin/payments", "/admin/log", "/admin/settings"]);
   // Switching back with one tap.
   const p = await fil(await newPage(browser));
@@ -265,8 +265,8 @@ test("no serious accessibility problems on any screen", async ({ browser }) => {
   };
   const visitor = await newPage(browser);
   await join(visitor, "Ligaya Dela Cruz", "09175550315");
-  await scan(visitor, ["/", "/help", "/privacy?shop=salon-amihan", "/terms", "/dashboard/sign-up", "/s/salon-amihan", "/wallet", visitor.url().split("?")[0]!, "/nope"]);
-  await scan(await owner(browser), ["/dashboard", "/dashboard/customers", "/dashboard/rewards", "/dashboard/design", "/dashboard/team", "/dashboard/billing"]);
+  await scan(visitor, ["/", "/help", "/privacy?shop=salon-amihan", "/terms", "/dashboard/sign-up", "/s/salon-amihan", "/s/salon-amihan/reviews", "/wallet", visitor.url().split("?")[0]!, "/nope"]);
+  await scan(await owner(browser), ["/dashboard", "/dashboard/customers", "/dashboard/rewards", "/dashboard/design", "/dashboard/team", "/dashboard/reviews", "/dashboard/billing"]);
   await scan(await boss(browser), ["/admin", "/admin/shops", "/admin/payments", "/admin/log", "/admin/settings"]);
   const staff = await counter(browser);
   await scan(staff, ["/staff"]);
@@ -321,5 +321,54 @@ test("privacy: read the notice from the join page, stop offers, remove a card", 
   await expect(p).toHaveURL(/\/dashboard\/customers$/);
   await p.goto("/dashboard/customers?q=Kidlat");
   await expect(p.getByRole("link", { name: /Kidlat Burahin/ })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("reviews: only after a visit, approved by the owner, then public", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  const customer = watch(await newPage(browser), errors);
+  await join(customer, "Hiraya Bituin", "09175550319");
+  await customer.getByRole("button", { name: "Got it" }).click();
+  await expect(customer.getByTestId("card-review")).toContainText("You can rate the shop after your first visit.");
+
+  const staff = watch(await counter(browser), errors);
+  await findAtCounter(staff, "hiraya", "Hiraya Bituin");
+  await staff.locator("[name=amount]").fill("500");
+  await staff.getByRole("button", { name: "Add points" }).click();
+  await expect(staff.getByRole("heading", { name: "Done!" })).toBeVisible();
+
+  await customer.reload();
+  const box = customer.getByTestId("card-review");
+  // People tap the star; the radio button behind it is only for screen readers and keyboards.
+  await box.locator("label").filter({ hasText: "5 stars" }).click();
+  await expect(box.getByRole("radio", { name: "5 stars" })).toBeChecked();
+  await box.getByLabel("Tell others about it (optional)").fill("Ang galing ng gupit, mabait pa ang staff.");
+  await customer.getByTestId("send-review").click();
+  await expect(customer.getByTestId("review-status")).toHaveText("Waiting for the shop to approve it");
+  await expect(box).toContainText("Shown as Hiraya B.");
+
+  // Nothing public until the owner says so.
+  const stranger = watch(await newPage(browser), errors);
+  await stranger.goto("/s/salon-amihan/reviews");
+  await expect(stranger.getByText("Ang galing ng gupit")).toHaveCount(0);
+
+  const p = watch(await owner(browser), errors);
+  await p.goto("/dashboard/reviews");
+  const item = p.getByTestId("owner-reviews").locator("li", { hasText: "Ang galing ng gupit" });
+  await item.getByRole("button", { name: "Show it" }).click();
+  await expect(item).toHaveCount(0);
+
+  await stranger.goto("/s/salon-amihan");
+  await expect(stranger.getByTestId("join-reviews")).toContainText("Hiraya B.");
+  await expect(stranger.getByTestId("join-reviews")).toContainText("Verified visit");
+  await stranger.getByRole("link", { name: /See all/ }).click();
+  await expect(stranger).toHaveURL(/\/s\/salon-amihan\/reviews$/);
+  await expect(stranger.getByTestId("reviews")).toContainText("Ang galing ng gupit");
+  await expect(stranger.getByText("The shop chooses which ones to show.")).toBeVisible();
+  await expect(stranger.getByText("0917")).toHaveCount(0);
+
+  await customer.reload();
+  await expect(customer.getByTestId("review-status")).toHaveText("Shown on the shop's page");
   expect(errors).toEqual([]);
 });

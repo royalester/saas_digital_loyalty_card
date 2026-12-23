@@ -1,7 +1,7 @@
 import type { owner as en } from "../en/owner";
 
 export const owner: typeof en = {
-  nav: { label: "Menu ng tindahan", home: "Home", customers: "Customers", rewards: "Rewards", design: "Disenyo ng card", team: "Team", plan: "Plan", help: "Tulong" },
+  nav: { label: "Menu ng tindahan", home: "Home", customers: "Customers", rewards: "Rewards", design: "Disenyo ng card", team: "Team", reviews: "Reviews", plan: "Plan", help: "Tulong" },
   find: { label: "Hanapin ang customer", placeholder: "Hanapin ang customer: pangalan o numero" },
   paused: (reason) => `Na-pause ng Konek+ ang tindahang ito${reason ? `: ${reason}` : ""}. Nakikita pa rin ng customers ang card nila, pero hindi makakapagdagdag ng stamps ang staff at hindi makakasali ang bagong customers. Pakikontak ang Konek+.`,
   trialEnds: (days, date) => (days <= 0 ? `Matatapos ngayong araw ang free trial mo (${date}).` : `Matatapos ang free trial mo sa loob ng ${days} araw, sa ${date}.`),
@@ -23,6 +23,8 @@ export const owner: typeof en = {
     imageRemoved: "Natanggal.",
     paymentSent: "Salamat! Susuriin namin ang bayad mo, kadalasan sa loob ng isang araw. Mag-a-update dito ang plan mo kapag naaprubahan.",
     undone: "Na-undo. Na-update na ang card ng customer.",
+    reviewShown: "Ipinapakita na sa public page mo.",
+    reviewHidden: "Itinago sa public page mo.",
     customerRemoved: "Natanggal ang customer. Nabura na ang pangalan at numero niya.",
     offersOn: "Naka-on na ang offer texts.",
     offersOff: "Naka-off na ang offer texts.",

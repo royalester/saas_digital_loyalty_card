@@ -9,6 +9,7 @@ import { getCard } from "@/modules/loyalty/queries";
 import { issueRecovery } from "@/modules/customers/service";
 import { submitPayment } from "@/modules/billing/service";
 import { setShopImage } from "@/modules/media/service";
+import { saveMyReview } from "@/modules/reviews/service";
 import { freshDb, key, makeMember, makeShop, type TestDb } from "./helpers";
 
 let db: TestDb, a: Awaited<ReturnType<typeof makeShop>>, b: typeof a, ma: Awaited<ReturnType<typeof makeMember>>, mb: typeof ma;
@@ -26,11 +27,12 @@ beforeAll(async () => {
     await issueRecovery(s.staff, m.membershipId);
     await submitPayment({ tenantId: s.shop.id, userId: crypto.randomUUID() }, { planId: "pro", months: "1", method: "gcash", reference: "REF" + s.shop.id.slice(0, 8) }, await sharp({ create: { width: 8, height: 8, channels: 3, background: "#fff" } }).png().toBuffer());
     await setShopImage({ tenantId: s.shop.id, userId: crypto.randomUUID() }, "logo", await sharp({ create: { width: 8, height: 8, channels: 3, background: "#fff" } }).png().toBuffer());
+    await saveMyReview(m.walletId, m.membershipId, { rating: 5, body: "Good" });
   }
 });
 
 describe("shop isolation", () => {
-  it("covers every shop-owned table", () => expect(owned.length).toBe(17));
+  it("covers every shop-owned table", () => expect(owned.length).toBe(18));
   it.each(owned.map((t) => [getTableName(t), t] as const))("%s: unfiltered read shows only own rows", async (_, t) => {
     const col = sql<string>`tenant_id`;
     const all = await db.select({ t: col }).from(t);

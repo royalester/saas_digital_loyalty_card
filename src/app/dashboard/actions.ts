@@ -9,6 +9,7 @@ import { run, type Result } from "@/lib/action";
 import { localPhone } from "@/lib/phone";
 import { removeCustomer as eraseCustomer, setCustomerOffers } from "@/modules/customers/service";
 import { reverseByOwner } from "@/modules/loyalty/service";
+import { decideReview } from "@/modules/reviews/service";
 import { findCustomers } from "@/modules/reports/queries";
 import { requireOwner, signOutOwner } from "@/lib/owner-session";
 import { AppError } from "@/lib/errors";
@@ -94,3 +95,4 @@ export const undoEntry = async (membershipId: string, entryId: string, reason: s
 /** A customer's privacy request, handled by the owner. Both are saved in the shop's activity log. */
 export const removeCustomer = async (membershipId: string, reason: string) => save((m) => m.customerRemoved, (o) => eraseCustomer(o, id.parse(membershipId), String(reason).slice(0, 200)));
 export const customerOffers = async (membershipId: string, on: boolean) => save((m) => (on ? m.offersOn : m.offersOff), (o) => setCustomerOffers(o, id.parse(membershipId), on === true));
+export const reviewDecision = async (reviewId: string, show: boolean) => save((m) => (show ? m.reviewShown : m.reviewHidden), (o) => decideReview(o, id.parse(reviewId), show === true));

@@ -9,6 +9,7 @@ import { normalizePhone } from "@/lib/phone";
 import { hashSecret, newSecret } from "@/lib/tokens";
 import { audit } from "@/modules/audit/service";
 import { assertCanAddMember } from "@/modules/billing/entitlements";
+import { deleteReviewOf } from "@/modules/reviews/service";
 import { requireStaff, type Actor } from "@/modules/staff/service";
 
 export const PRIVACY_NOTICE_VERSION = legal.noticeVersion;
@@ -110,6 +111,8 @@ async function removeMember(tx: Tx, tenantId: string, membershipId: string, acto
   if (!m) throw new AppError("card_missing", "Card not found.");
   await tx.update(consents).set({ withdrawnAt: now }).where(and(eq(consents.tenantId, tenantId), eq(consents.membershipId, membershipId), isNull(consents.withdrawnAt)));
   await tx.update(recoveryTokens).set({ usedAt: now }).where(and(eq(recoveryTokens.tenantId, tenantId), eq(recoveryTokens.membershipId, membershipId), isNull(recoveryTokens.usedAt)));
+  // The public review is theirs too, so it goes with their details.
+  await deleteReviewOf(tx, tenantId, membershipId);
   await audit(tx, tenantId, actor, "customer.removed", { membershipId, reason });
 }
 

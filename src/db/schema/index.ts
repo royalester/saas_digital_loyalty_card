@@ -195,6 +195,31 @@ export const consents = pgTable("consents", {
   foreignKey({ columns: [t.tenantId, t.membershipId], foreignColumns: [memberships.tenantId, memberships.id] }).onDelete("cascade"),
 ]);
 
+export type ReviewStatus = "pending" | "approved" | "rejected";
+
+/**
+ * One review per card, written only after a real visit. The shop approves it before the public sees it.
+ * Editing sends it back for approval. Removed with the customer's details when the card is removed.
+ */
+export const reviews = pgTable("reviews", {
+  id: id(),
+  tenantId: tenantId(),
+  membershipId: uuid("membership_id").notNull().unique(),
+  rating: integer("rating").notNull(),
+  body: text("body").notNull().default(""),
+  /** "Ana R.": saved when written, so a later name change or removal never shows more. */
+  displayName: text("display_name").notNull(),
+  status: text("status").$type<ReviewStatus>().notNull().default("pending"),
+  createdAt: createdAt(),
+  updatedAt: at("updated_at").notNull().defaultNow(),
+  reviewedAt: at("reviewed_at"),
+}, (t) => [
+  index("reviews_shop_status").on(t.tenantId, t.status, t.updatedAt),
+  check("reviews_rating", sql`${t.rating} between 1 and 5`),
+  check("reviews_status", sql`${t.status} in ('pending', 'approved', 'rejected')`),
+  foreignKey({ columns: [t.tenantId, t.membershipId], foreignColumns: [memberships.tenantId, memberships.id] }).onDelete("cascade"),
+]);
+
 export const recoveryTokens = pgTable("recovery_tokens", {
   tokenHash: text("token_hash").primaryKey(),
   tenantId: tenantId(),

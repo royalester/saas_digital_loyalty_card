@@ -2,13 +2,14 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import sharp from "sharp";
 import { systemDb } from "@/db/client";
-import { balances, branches, consents, ledgerEntries, memberships, paymentSubmissions, platformSettings, staff, tenantUsers, wallets, walletSessions } from "@/db/schema";
+import { balances, branches, consents, ledgerEntries, memberships, paymentSubmissions, platformSettings, reviews, staff, tenantUsers, wallets, walletSessions } from "@/db/schema";
 import { withTenant } from "@/db/with-tenant";
 import { SAMPLE_ADMIN } from "@/lib/admin-session";
 import { hashSecret, newSecret } from "@/lib/tokens";
 import { approvePayment, submitPayment } from "@/modules/billing/service";
 import { PRIVACY_NOTICE_VERSION, WALLET_SECONDS } from "@/modules/customers/service";
 import { getActiveProgram, listRewards } from "@/modules/programs/queries";
+import { publicName } from "@/modules/reviews/service";
 import { ensureSamples, samplesAllowed } from "./samples";
 
 /**
@@ -20,6 +21,12 @@ export const SAMPLE_CUSTOMER_PHONE = "+639178000001"; // Ana Reyes, who has a ca
 const names = ["Ana Reyes", "Mark Santos", "Joy Dela Cruz", "Paolo Garcia", "Liza Mendoza", "Carlo Bautista", "Bea Villanueva", "Jun Ramos", "Mae Castillo", "Rico Aquino",
   "Grace Flores", "Nico Torres", "Pia Navarro", "Leo Pascual", "Tin Gonzales", "Migs Rivera", "Kat Domingo", "Ben Salazar", "Rose Manalo", "Jomar Cruz",
   "Ella Fernandez", "Dan Ocampo", "Shai Lopez", "Toni Mercado", "Gab Soriano", "Ivy Valdez", "Rey Padilla", "Cha Yap", "Lito Gutierrez", "Nina Robles"];
+
+/** Made-up reviews, in the mix of English and Taglish real customers write. */
+const sampleReviews = {
+  good: ["Sulit! Mabait ang staff at mabilis.", "My go-to every week. Love that I don't need a paper card anymore.", "Laging malinis at maayos. Babalik ako.", "Friendly staff, and the free reward came faster than I thought.", "Ang dali ng card, scan lang sa phone.", ""],
+  mixed: ["Okay naman, pero medyo matagal maghintay kapag weekend.", "Good service but a bit pricey.", "Medyo crowded sa hapon. Okay ang staff."],
+};
 
 /** Same "random" numbers every time, so the sample looks the same on every computer. */
 function seeded(seed: number) {
@@ -41,6 +48,8 @@ export async function fillSampleActivity(now = new Date()) {
 
   for (const [index, shop] of shops.entries()) {
     const rand = seeded(index + 7), pick = <T,>(xs: T[]) => xs[Math.floor(rand() * xs.length)]!;
+    // Reviews use their own numbers, so adding them left every other sample customer as it was.
+    const rr = seeded(index + 101), choose = <T,>(xs: T[]) => xs[Math.floor(rr() * xs.length)]!;
     await withTenant(shop.id, async (tx) => {
       const program = await getActiveProgram(tx, shop.id);
       const [reward] = await listRewards(tx, shop.id);
@@ -74,6 +83,11 @@ export async function fillSampleActivity(now = new Date()) {
           }
         }
         if (rows.length) await tx.insert(ledgerEntries).values(rows);
+        // About a third of visitors leave a review; most are approved and a few wait for the owner. Ana has none, so you can write one.
+        if (n > 0 && last && rr() < 0.35) {
+          const rating = choose([5, 5, 5, 4, 4, 4, 3, 2]);
+          await tx.insert(reviews).values({ tenantId: shop.id, membershipId: m!.id, rating, body: choose(sampleReviews[rating >= 4 ? "good" : "mixed"]), displayName: publicName(name), status: rr() < 0.75 ? "approved" : "pending", createdAt: last, updatedAt: last });
+        }
         await tx.insert(balances).values({ membershipId: m!.id, tenantId: shop.id, units, lastEarnedAt: last });
       }
     });

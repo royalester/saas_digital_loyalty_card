@@ -24,6 +24,7 @@ const privacy: LegalDoc = {
     ["card", "Ang kailangan lang ng card ang itinatago namin: pangalan, mobile number, at mga bisita at rewards mo sa tindahang iyon."],
     ["text", "Hindi required ang offer texts. Puwede mo itong i-on o i-off sa card mo kahit kailan."],
     ["lock", "Hindi namin ibinebenta ang data mo. Walang ads at walang tracking cookies."],
+    ["star", "Hindi required ang reviews. Kapag inaprubahan ng tindahan, mababasa ito ng kahit sino, kasama ang pangalan mo at unang letra ng apelyido."],
     ["x", `Puwede mong tanggalin ang card mo nang mag-isa. Kusang binubura ang mga card na walang bisita sa loob ng ${years} taon.`],
     ["admin", "May mga karapatan ka sa ilalim ng Data Privacy Act of 2012. Magtanong sa tindahan o sa amin, o pumunta sa National Privacy Commission."],
   ],
@@ -42,7 +43,7 @@ const privacy: LegalDoc = {
     {
       id: "collect", title: "Ano ang kinokolekta namin", body: [
         { table: { head: ["Mula kanino", "Ano", "Paano namin nakukuha"], rows: [
-          ["Customers", "Pangalan at mobile number. Mga bisita, stamps, points at rewards na nakuha mo, ang halaga o dami na inilagay ng staff, ang petsa, oras at branch, at kung sinong staff ang nag-serve sa iyo. Kung pumayag ka sa offer texts, at sa anong bersyon ng notice na ito.", "Mula sa iyo pagsali mo, at mula sa staff ng tindahan sa bawat bisita"],
+          ["Customers", "Pangalan at mobile number. Mga bisita, stamps, points at rewards na nakuha mo, ang halaga o dami na inilagay ng staff, ang petsa, oras at branch, at kung sinong staff ang nag-serve sa iyo. Kung pumayag ka sa offer texts, at sa anong bersyon ng notice na ito. Kung sumulat ka ng review: ang bituin, ang isinulat mo at ang pangalang ipinapakita.", "Mula sa iyo pagsali mo o pagsulat ng review, at mula sa staff ng tindahan sa bawat bisita"],
           ["May-ari ng tindahan", "Email address at password (naka-scramble sa aming sign-in provider). Pangalan, uri, logo, litrato at reward settings ng tindahan. Para sa bayad: paraan, reference number, halaga at screenshot ng resibo.", "Mula sa may-ari"],
           ["Staff sa counter", "Pangalan, role, 4-digit PIN (naka-scramble), mga counter phone na ginagamit nila, at ang ginagawa nila sa counter.", "Mula sa may-ari ng tindahan"],
           ["Lahat", "Cookies (tingnan ang Cookies sa ibaba). Ang internet (IP) address mo, para pigilan ang pang-aabuso, na nasa panandaliang logs ng hosting provider namin. Uri ng browser mo.", "Mula sa browser mo"],
@@ -56,6 +57,7 @@ const privacy: LegalDoc = {
           ["Patakbuhin ang loyalty card mo: ipakita ang stamps at rewards mo, at hayaang mahanap ng staff ang card mo", "Ang pahintulot mo pagsali, at para maibigay ang card na sinalihan mo"],
           ["Ilipat ang card mo sa bagong phone matapos tiyakin ng staff kung sino ka", "Para maibigay ang card, at ang lehitimong interes naming pigilan ang ibang tao na kunin ito"],
           ["Hayaang i-text ka ng tindahan tungkol sa offers", "Ang hiwalay at hindi required mong pahintulot"],
+          ["Ipakita ang review mo sa public pages ng tindahan", "Ang pahintulot mo, kapag ipinost mo ito"],
           ["Pigilan ang daya at pang-aabuso: pag-lock ng PIN, limitasyon sa pagsubok, activity logs, pag-undo ng mali na may dahilan", "Lehitimong interes na panatilihing tapat ang cards at stamps"],
           ["Ipakita sa tindahan ang simpleng totals, gaya ng mga bisita at customers na bumalik", "Para maibigay ang card program sa tindahan"],
           ["Patakbuhin ang account ng owners, plans at bayad", "Ang kontrata namin sa may-ari ng tindahan"],
@@ -72,6 +74,13 @@ const privacy: LegalDoc = {
       ],
     },
     {
+      id: "reviews", title: "Reviews", body: [
+        "Hindi required ang pagsulat ng review, at magagawa mo lang ito pagkatapos ng totoong bisita.",
+        "Kapag inaprubahan ito ng tindahan, makikita ng kahit sino ang bituin, ang isinulat mo, ang buwan, at ang pangalan mo kasama ang unang letra ng apelyido, halimbawa Ana R. Hindi kailanman ipinapakita ang numero mo. Puwedeng piliin ng tindahan na hindi ipakita ang review.",
+        "Puwede mong i-edit o burahin ang review mo sa card mo kahit kailan. Nabubura rin ito kapag tinanggal ang card mo. Huwag maglagay ng numero ng phone o ibang personal na detalye sa review.",
+      ],
+    },
+    {
       id: "share", title: "Sino ang nakakakita ng data mo", body: [
         { list: [
           "Ang tindahang sinalihan mo at ang may-ari nito: pangalan, buong numero, mga bisita at rewards mo, para patakbuhin ang card.",
@@ -79,6 +88,7 @@ const privacy: LegalDoc = {
           `Support staff ng ${b}: kapag kailangan lang para tulungan ang tindahan o ikaw, isang customer bawat paghanap. Kailangan ng dahilan sa bawat paghanap at naka-log ito.`,
           "Ang mga service provider namin (tingnan ang Saan iniimbak ang data mo), na nagpapatakbo ng system para sa amin sa ilalim ng kontratang nag-uutos na protektahan ito.",
           "Mga awtoridad o korte, kapag hinihingi lang ng batas.",
+          "Kahit sino: ang review na isinulat mo, kapag inaprubahan na ng tindahan.",
         ] },
         `Hindi nakikita ng ibang tindahan sa ${b} ang detalye mo, kahit may card ka sa ilang tindahan. Hindi kami nagbebenta o nagpapaupa ng personal data.`,
       ],
@@ -96,6 +106,7 @@ const privacy: LegalDoc = {
           ["Ang card mo (pangalan at numero)", `Hanggang tanggalin mo o ng tindahan, o ${years} taon matapos ang huli mong bisita o reward, alinman ang mauna. Saka binubura ang pangalan at numero mo.`],
           ["Mga bisita sa natanggal na card", "Itinatago nang walang pangalan o numero mo, para tama pa rin ang totals ng tindahan. Hindi na ito maiuugnay sa iyo."],
           ["Mga pinili mo sa offer texts at privacy", "Habang may card, bilang patunay ng pinayagan mo."],
+          ["Ang review mo", "Hanggang burahin mo ito, o tanggalin ang card mo."],
           ["Sign-in ng card sa phone na ito (cookie)", `Hanggang ${facts.walletCookieDays} araw, mga 13 buwan.`],
           ["Account ng owners, settings ng tindahan at activity logs", "Habang bukas ang account ng tindahan. Pagsara nito, binubura namin, maliban sa record na kailangang itago ayon sa batas."],
           ["Record ng bayad at screenshot ng resibo", "Hangga't hinihingi ng batas sa buwis at accounting."],
@@ -211,6 +222,7 @@ const terms: LegalDoc = {
           "Gamitin lang ang data ng customers para patakbuhin ang loyalty program mo, at panatilihin itong kumpidensyal.",
           "I-text lang ang customers na pumayag sa offers, at tumigil kapag hiniling nila.",
           "Tulungan ang customers na gustong makita, itama o ipabura ang data nila. Gamitin ang Tanggalin ang customer para sa pagbura.",
+          "Aprubahan o itago nang patas ang reviews, at huwag kailanman magbigay ng reward kapalit ng magandang review.",
           "Sabihin agad sa amin kung sa tingin mo ay nawala, na-leak o naabuso ang data ng customers.",
           "Siguraduhing sariling PIN ang gamit ng bawat staff at sumusunod sila sa terms na ito.",
         ] },
@@ -247,6 +259,7 @@ const terms: LegalDoc = {
         { list: [
           "Huwag gamitin ang serbisyo sa anumang ilegal, o para mag-spam.",
           "Huwag magbigay ng stamps o rewards na hindi pinaghirapan, o gumawa ng pekeng customers.",
+          "Sumulat lang ng tapat na review tungkol sa sarili mong bisita: walang insulto, spam, o personal na detalye ng ibang tao.",
           "Huwag subukang manghimasok, pabagsakin ang system, o tingnan ang data ng ibang tindahan.",
           "Huwag mag-upload ng logo o litratong wala kang karapatang gamitin, o nakakasakit.",
         ] },

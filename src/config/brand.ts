@@ -20,8 +20,8 @@ const contact = {
 };
 export const legal = {
   ...contact,
-  noticeVersion: "2026-12",
-  termsVersion: "2026-12",
+  noticeVersion: "2026-12.2",
+  termsVersion: "2026-12.2",
   /** Shown as "Last updated". */
   updated: "2026-12-23",
   /** Cards with no visit for this long are anonymised by the daily clean-up. */

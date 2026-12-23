@@ -23,6 +23,7 @@ export const help: typeof enHelp = {
     ["Nagpalit o nawala ang phone ko", "Ligtas ang stamps mo. Pumunta sa tindahan at sabihin sa staff na ilipat ang card mo. May ipapakita silang QR code na i-scan mo gamit ang bagong phone."],
     ["Sino ang nakakakita ng numero ko?", "Ang tindahan lang na sinalihan mo. Huling 4 na numero lang ang nakikita ng staff. Pindutin ang Privacy sa ibaba ng kahit anong page para mabasa kung paano ginagamit ang data mo."],
     ["Paano itigil ang offer texts?", "Buksan ang card mo at mag-scroll sa Ang detalye mo at privacy. Pindutin ang I-off sa tabi ng Offer texts. Hindi maaapektuhan ang stamps mo."],
+    ["Paano mag-review ng tindahan?", "Pagkatapos ng una mong bisita, buksan ang card mo at hanapin ang I-rate ang bisita mo. Piliin ang bituin, magdagdag ng ilang salita kung gusto mo, at i-post. Inaaprubahan muna ito ng tindahan bago ipakita, kasama ang pangalan mo at unang letra ng apelyido."],
     ["Paano burahin ang card ko?", "Buksan ang card at pindutin ang Tanggalin ang card na ito sa ibaba. Mabubura sa tindahang iyon ang pangalan at numero mo. Mawawala ang stamps mo roon, kaya kunin muna ang reward na handa na."],
   ],
   staff: [
@@ -40,6 +41,7 @@ export const help: typeof enHelp = {
     ["Paano maghanap ng customer?", "Gamitin ang Hanapin ang customer sa itaas ng kahit anong page. I-type ang pangalan o ilang numero ng mobile niya."],
     ["Paano pabalikin ang mga matagal nang hindi bumibisita?", "Sa Customers, pindutin ang Wala nang 30+ araw. May Text button ang mga pumayag sa offers na magbubukas ng handang mensahe."],
     ["Paano magbayad para sa plan?", "Buksan ang Plan, ipadala ang halaga sa GCash o bank transfer, saka sagutan ang form gamit ang reference number at screenshot."],
+    ["Paano gumagana ang reviews?", "Puwedeng mag-review ang customers pagkatapos bumisita. Naghihintay ang mga bagong review sa Reviews hanggang pindutin mo ang Ipakita. Lumalabas ang mga ipinapakita sa join page at public reviews page mo, na puwede mong i-share."],
     ["Gustong magpabura ng customer", "Hanapin ang customer, buksan, at pindutin ang Tanggalin ang customer sa ilalim ng Privacy. Mabubura ang pangalan at numero niya; mananatili ang mga bisita niya sa totals mo nang walang pangalan."],
     ["Ano ang dapat kong gawin tungkol sa privacy?", "Gamitin lang ang detalye ng customers para sa loyalty card mo. I-text lang ang mga pumayag sa offers, at tumigil kapag hiniling. Tulungan ang customers na gustong makita, itama o burahin ang detalye nila. Nasa Terms page ang iba pa."],
   ],

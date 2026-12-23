@@ -30,6 +30,7 @@ const privacy: LegalDoc = {
     ["card", "We keep only what the card needs: your name, mobile number, and your visits and rewards at that shop."],
     ["text", "Offer texts are optional. Turn them on or off on your card any time."],
     ["lock", "We never sell your data. No ads and no tracking cookies."],
+    ["star", "Reviews are optional. Once the shop approves one, anyone can read it, shown with your first name and last initial."],
     ["x", `You can remove your card yourself. Cards with no visit for ${years} years are erased automatically.`],
     ["admin", "You have rights under the Data Privacy Act of 2012. Ask the shop or us, or go to the National Privacy Commission."],
   ],
@@ -48,7 +49,7 @@ const privacy: LegalDoc = {
     {
       id: "collect", title: "What we collect", body: [
         { table: { head: ["From", "What", "How we get it"], rows: [
-          ["Customers", "Name and mobile number. Your visits, stamps, points and rewards claimed, any amount or quantity the staff enter, the date, time and branch, and which staff member served you. Whether you agreed to offer texts, and to which version of this notice.", "From you when you join, and from the shop's staff at each visit"],
+          ["Customers", "Name and mobile number. Your visits, stamps, points and rewards claimed, any amount or quantity the staff enter, the date, time and branch, and which staff member served you. Whether you agreed to offer texts, and to which version of this notice. If you write a review: your stars, your words and the name it's shown with.", "From you when you join or write a review, and from the shop's staff at each visit"],
           ["Shop owners", "Email address and password (stored scrambled by our sign-in provider). Shop name, type, logo, photo and reward settings. For payments: the method, reference number, amount and a screenshot of the receipt.", "From the owner"],
           ["Counter staff", "Name, role, a 4-digit PIN (stored scrambled), the counter phones they use, and what they do at the counter.", "From the shop owner"],
           ["Everyone", "Cookies (see Cookies below). Your internet (IP) address, used to stop abuse and kept in our hosting provider's short-term logs. Your browser type.", "From your browser"],
@@ -62,6 +63,7 @@ const privacy: LegalDoc = {
           ["Run your loyalty card: show your stamps and rewards, and let staff find your card", "Your consent when you join, and to provide the card you signed up for"],
           ["Move your card to a new phone after the staff check who you are", "To provide the card, and our legitimate interest in stopping anyone else from taking it"],
           ["Let the shop text you about offers", "Your separate, optional consent"],
+          ["Show your review on the shop's public pages", "Your consent, when you post it"],
           ["Prevent fraud and abuse: PIN lock-outs, limits on tries, activity logs, undoing mistakes with a reason", "Legitimate interest in keeping cards and stamps honest"],
           ["Show the shop simple totals, such as visits and customers who came back", "To provide the card program for the shop"],
           ["Run owner accounts, plans and payments", "Our contract with the shop owner"],
@@ -78,6 +80,13 @@ const privacy: LegalDoc = {
       ],
     },
     {
+      id: "reviews", title: "Reviews", body: [
+        "Writing a review is optional, and you can only do it after a real visit.",
+        "Once the shop approves it, anyone can see your stars, your words, the month, and your first name with the first letter of your last name, for example Ana R. Your number is never shown. The shop may choose not to show a review.",
+        "You can edit or delete your review on your card at any time. It's also deleted when your card is removed. Please don't put phone numbers or other personal details in a review.",
+      ],
+    },
+    {
       id: "share", title: "Who can see your data", body: [
         { list: [
           "The shop you joined and its owner: your name, full number, visits and rewards, to run the card.",
@@ -85,6 +94,7 @@ const privacy: LegalDoc = {
           `${b} support staff: only when needed to help the shop or you, one customer at a time. Each look-up needs a reason and is saved in a log.`,
           "Our service providers (see Where your data is stored), who run the system for us under contracts that require them to protect it.",
           "Government authorities or courts, only when the law requires it.",
+          "Anyone: a review you write, once the shop approves it.",
         ] },
         `Other shops on ${b} can't see your details, even if you have cards at several shops. We never sell or rent personal data.`,
       ],
@@ -102,6 +112,7 @@ const privacy: LegalDoc = {
           ["Your card (name and number)", `Until you or the shop removes it, or ${years} years after your last visit or reward, whichever comes first. Then your name and number are erased.`],
           ["Visits on a removed card", "Kept without your name or number, so the shop's totals stay correct. It can no longer be linked to you."],
           ["Your offer-text and privacy choices", "As long as the card exists, as proof of what you agreed to."],
+          ["Your review", "Until you delete it, or your card is removed."],
           ["Your card sign-in on this phone (cookie)", `Up to ${facts.walletCookieDays} days, about 13 months.`],
           ["Owner accounts, shop settings and activity logs", "While the shop's account is open. When it closes, we delete them, except records the law requires us to keep."],
           ["Payment records and receipt screenshots", "As long as tax and accounting laws require."],
@@ -217,6 +228,7 @@ const terms: LegalDoc = {
           "Use customer data only to run your loyalty program, and keep it confidential.",
           "Text only customers who agreed to offers, and stop when they ask.",
           "Help customers who ask to see, correct or delete their data. Use Remove customer for deletions.",
+          "Approve or hide reviews fairly, and never give rewards in exchange for good reviews.",
           "Tell us straight away if you think customer data was lost, leaked or misused.",
           "Make sure each staff member uses their own PIN and follows these terms.",
         ] },
@@ -253,6 +265,7 @@ const terms: LegalDoc = {
         { list: [
           "Don't use the service for anything illegal, or to send spam.",
           "Don't give stamps or rewards that weren't earned, or create fake customers.",
+          "Write honest reviews of your own visits only: no insults, spam, or other people's personal details.",
           "Don't try to break in, overload the system, or see other shops' data.",
           "Don't upload logos or photos you have no right to use, or that are offensive.",
         ] },
