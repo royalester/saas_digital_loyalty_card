@@ -1,1 +1,6 @@
-{ "$schema": "https://openapi.vercel.sh/vercel.json", "framework": "nextjs", "regions": ["sin1"] }
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "regions": ["sin1"],
+  "crons": [{ "path": "/api/cron/retention", "schedule": "0 19 * * *" }]
+}

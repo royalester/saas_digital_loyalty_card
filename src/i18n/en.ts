@@ -4,3 +4,4 @@ export { customer } from "./en/customer";
 export { staff } from "./en/staff";
 export { owner } from "./en/owner";
 export { admin } from "./en/admin";
+export { legal } from "./en/legal";

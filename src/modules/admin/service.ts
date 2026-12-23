@@ -9,6 +9,7 @@ import { AppError } from "@/lib/errors";
 import { maskPhone, normalizePhone } from "@/lib/phone";
 import { accountAdmin } from "@/lib/supabase";
 import { GRACE_DAYS } from "@/modules/billing/entitlements";
+import { liveMember } from "@/modules/customers/live";
 import { adminLogEntry as log, billingState, paymentSettingsInput } from "@/modules/billing/service";
 
 /**
@@ -33,7 +34,7 @@ export async function overview(now = new Date()) {
     suspended: await db.$count(tenants, isNotNull(tenants.suspendedAt)),
     trial: states.filter((s) => s === "trial").length,
     paying: states.filter((s) => s === "active" || s === "grace").length,
-    customers: await db.$count(memberships),
+    customers: await db.$count(memberships, liveMember()),
     pendingPayments: await db.$count(paymentSubmissions, eq(paymentSubmissions.status, "pending")),
     collectedThisMonth: paid!.sum,
   };
@@ -44,7 +45,7 @@ export async function listShops(f: { q?: string; filter?: ShopFilter; page?: num
   const db = await systemDb();
   const q = f.q?.trim().replace(/[\\%_]/g, "\\$&");
   const lastActivity = db.select({ tenantId: ledgerEntries.tenantId, at: max(ledgerEntries.createdAt).as("at") }).from(ledgerEntries).groupBy(ledgerEntries.tenantId).as("la");
-  const customers = db.select({ tenantId: memberships.tenantId, n: count().as("n") }).from(memberships).groupBy(memberships.tenantId).as("mc");
+  const customers = db.select({ tenantId: memberships.tenantId, n: count().as("n") }).from(memberships).where(liveMember()).groupBy(memberships.tenantId).as("mc");
   const rows = await db.select({
     id: tenants.id, name: tenants.name, slug: tenants.slug, shopType: tenants.shopType, createdAt: tenants.createdAt, suspendedAt: tenants.suspendedAt,
     planId: subscriptions.planId, endsAt: subscriptions.endsAt, isTrial: subscriptions.isTrial,
@@ -86,7 +87,7 @@ export async function shopDetail(tenantId: string, now = new Date()) {
   return {
     shop, sub: sub ?? null, state: billingState(sub, now),
     owners: owners.map((o) => ({ ...o, ...(accounts.get(o.userId) ?? { email: "(account not found)", disabled: false }) })),
-    customers: await db.$count(memberships, eq(memberships.tenantId, shop.id)),
+    customers: await db.$count(memberships, and(eq(memberships.tenantId, shop.id), liveMember())),
     lastActivity: activity?.last ?? null, visits30: activity?.visits30 ?? 0,
     staff: await db.select({ id: staff.id, name: staff.name, role: staff.role, lockedUntil: staff.lockedUntil, failedAttempts: staff.failedAttempts }).from(staff)
       .where(and(eq(staff.tenantId, shop.id), eq(staff.active, true))).orderBy(staff.name),

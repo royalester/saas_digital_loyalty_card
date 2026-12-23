@@ -1,8 +1,9 @@
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
-import { systemDb } from "@/db/client";
-import { balances, consents, memberships, recoveryTokens, wallets, walletSessions, tenants } from "@/db/schema";
-import { withTenant } from "@/db/with-tenant";
+import { legal } from "@/config/brand";
+import { systemDb, type Tx } from "@/db/client";
+import { balances, consents, ledgerEntries, memberships, rateLimits, recoveryTokens, wallets, walletSessions, tenants } from "@/db/schema";
+import { withTenant, withWallet } from "@/db/with-tenant";
 import { AppError } from "@/lib/errors";
 import { normalizePhone } from "@/lib/phone";
 import { hashSecret, newSecret } from "@/lib/tokens";
@@ -10,7 +11,7 @@ import { audit } from "@/modules/audit/service";
 import { assertCanAddMember } from "@/modules/billing/entitlements";
 import { requireStaff, type Actor } from "@/modules/staff/service";
 
-export const PRIVACY_NOTICE_VERSION = "2026-12";
+export const PRIVACY_NOTICE_VERSION = legal.noticeVersion;
 export const WALLET_SECONDS = 400 * 86_400;
 const RECOVERY_MINUTES = 10;
 
@@ -87,4 +88,77 @@ export async function redeemRecovery(tenantId: string, walletId: string, token: 
     await audit(tx, tenantId, `staff:${r.staffId}`, "card.recovered", { membershipId: r.membershipId });
     return r.membershipId;
   });
+}
+
+/* ---------- Privacy: removing a customer and their offers choice ---------- */
+
+export const REMOVED_NAME = "Removed customer";
+type Who = { tenantId: string; userId: string };
+
+/**
+ * Wipes the name and number, takes the card off the phone and withdraws every consent.
+ * The visit history stays so the shop's totals remain right, but it no longer points to a person.
+ * The number is freed, so the customer can join again later as a new card.
+ */
+async function removeMember(tx: Tx, tenantId: string, membershipId: string, actor: string, reason: string, walletId?: string) {
+  const now = new Date();
+  // Same lock as every stamp and reward, so none can land halfway through.
+  await tx.select({ id: balances.membershipId }).from(balances).where(and(eq(balances.tenantId, tenantId), eq(balances.membershipId, membershipId))).for("update");
+  const [m] = await tx.update(memberships).set({ name: REMOVED_NAME, phone: `removed:${membershipId}`, walletId: null, removedAt: now })
+    .where(and(eq(memberships.tenantId, tenantId), eq(memberships.id, membershipId), isNull(memberships.removedAt), walletId ? eq(memberships.walletId, walletId) : undefined))
+    .returning({ id: memberships.id });
+  if (!m) throw new AppError("card_missing", "Card not found.");
+  await tx.update(consents).set({ withdrawnAt: now }).where(and(eq(consents.tenantId, tenantId), eq(consents.membershipId, membershipId), isNull(consents.withdrawnAt)));
+  await tx.update(recoveryTokens).set({ usedAt: now }).where(and(eq(recoveryTokens.tenantId, tenantId), eq(recoveryTokens.membershipId, membershipId), isNull(recoveryTokens.usedAt)));
+  await audit(tx, tenantId, actor, "customer.removed", { membershipId, reason });
+}
+
+/** Turning offers on records a fresh consent under the current notice; turning them off marks the old one withdrawn. */
+async function setOffers(tx: Tx, tenantId: string, membershipId: string, on: boolean, actor: string, walletId?: string) {
+  const [m] = await tx.select({ id: memberships.id }).from(memberships)
+    .where(and(eq(memberships.tenantId, tenantId), eq(memberships.id, membershipId), isNull(memberships.removedAt), walletId ? eq(memberships.walletId, walletId) : undefined));
+  if (!m) throw new AppError("card_missing", "Card not found.");
+  const mine = and(eq(consents.tenantId, tenantId), eq(consents.membershipId, membershipId), eq(consents.kind, "marketing"), isNull(consents.withdrawnAt));
+  const [open] = await tx.select({ id: consents.id }).from(consents).where(mine);
+  if (on === !!open) return;
+  if (on) await tx.insert(consents).values({ tenantId, membershipId, kind: "marketing", noticeVersion: PRIVACY_NOTICE_VERSION });
+  else await tx.update(consents).set({ withdrawnAt: new Date() }).where(mine);
+  await audit(tx, tenantId, actor, on ? "customer.offers_on" : "customer.offers_off", { membershipId });
+}
+
+export const removeCustomer = (o: Who, membershipId: string, reason: string) =>
+  withTenant(o.tenantId, (tx) => removeMember(tx, o.tenantId, membershipId, `owner:${o.userId}`, z.string().trim().min(3).max(200).parse(reason)));
+export const setCustomerOffers = (o: Who, membershipId: string, on: boolean) =>
+  withTenant(o.tenantId, (tx) => setOffers(tx, o.tenantId, membershipId, on, `owner:${o.userId}`));
+
+/** Which shop a card on this phone belongs to. The write itself checks the phone again. */
+async function shopOfMyCard(walletId: string, membershipId: string) {
+  const [m] = await withWallet(walletId, (tx) => tx.select({ tenantId: memberships.tenantId }).from(memberships).where(eq(memberships.id, membershipId)));
+  if (!m) throw new AppError("card_missing", "Card not found.");
+  return m.tenantId;
+}
+export async function removeMyCard(walletId: string, membershipId: string) {
+  const tenantId = await shopOfMyCard(walletId, membershipId);
+  await withTenant(tenantId, (tx) => removeMember(tx, tenantId, membershipId, "customer", "Customer removed the card", walletId));
+}
+export async function setMyOffers(walletId: string, membershipId: string, on: boolean) {
+  const tenantId = await shopOfMyCard(walletId, membershipId);
+  await withTenant(tenantId, (tx) => setOffers(tx, tenantId, membershipId, on, "customer", walletId));
+}
+
+/**
+ * The daily clean-up. Cards with no visit or reward for `years` are removed as above.
+ * Also drops expired phone sign-ins and old rate-limit counters, which hold hashed addresses.
+ */
+export async function anonymiseInactive(now = new Date(), years = legal.retentionYears, batch = 1000) {
+  const db = await systemDb();
+  const cutoff = new Date(now);
+  cutoff.setFullYear(cutoff.getFullYear() - years);
+  const lastSeen = sql`coalesce((select max(e.created_at) from ${ledgerEntries} e where e.tenant_id = ${memberships.tenantId} and e.membership_id = ${memberships.id}), ${memberships.createdAt})`;
+  const stale = await db.select({ id: memberships.id, tenantId: memberships.tenantId }).from(memberships)
+    .where(and(isNull(memberships.removedAt), sql`${lastSeen} < ${cutoff.toISOString()}::timestamptz`)).limit(batch);
+  for (const m of stale) await withTenant(m.tenantId, (tx) => removeMember(tx, m.tenantId, m.id, "system:retention", `No visit for ${years} years`));
+  const sessions = await db.delete(walletSessions).where(lt(walletSessions.expiresAt, now)).returning({ id: walletSessions.walletId });
+  const counters = await db.delete(rateLimits).where(sql`${rateLimits.windowStart} < ${new Date(now.getTime() - 86_400_000).toISOString()}::timestamptz`).returning({ key: rateLimits.key });
+  return { removed: stale.length, sessions: sessions.length, counters: counters.length };
 }

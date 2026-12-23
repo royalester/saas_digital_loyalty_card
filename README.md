@@ -188,7 +188,7 @@ There is no existing code to reuse; the project folder is empty.
 | 3 Customer and staff | Join, wallet, live card, PIN, scanner, earn, redeem, undo and card transfer done. Test version online at https://konekplus-loyalty.vercel.app. Real-phone testing to do |
 | 4 Owner tools | Overview, customers, win-back texts, team, phones, card design, logo and photo upload, poster and CSV export done |
 | 5 Billing and admin | Admin panel at `/admin` (shops, pause, plan changes, staff help, owner accounts, logged customer lookup, payments, settings, admin log) and owner Plan page with GCash/bank proof upload done. Your payment details still to be entered in admin Settings |
-| 6 Launch | Not started |
+| 6 Launch | Privacy notice and Terms in English and Filipino (`/privacy`, `/terms`), owners agree at sign-up, customers and owners can stop offer texts or erase a card, and a daily job erases cards with no visit for 2 years. Still to do: company details in `src/config/brand.ts`, a legal review, `CRON_SECRET` on Vercel |
 
 ## Admin accounts
 

@@ -9,6 +9,7 @@ const fil: Record<string, string> = {
   "This entry can't be undone.": "Hindi na ito ma-undo.",
   "This code has expired. Ask the customer to open their card again.": "Expired na ang code. Pabuksan ulit sa customer ang card niya.",
   "Card not found.": "Hindi makita ang card.",
+  "Please agree to the Terms and Privacy notice.": "Pumayag muna sa Terms at Privacy notice.",
   "No card uses this number.": "Walang card na gumagamit ng numerong ito.",
   "This card belongs to a different shop.": "Sa ibang tindahan ang card na ito.",
   "This is not a loyalty card code.": "Hindi ito code ng loyalty card.",

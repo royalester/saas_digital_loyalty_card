@@ -2,6 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { LegalLinks } from "@/components/legal/legal-links";
 import { Empty } from "@/components/ui/empty";
 import { HelpMenu } from "@/components/ui/help-menu";
 import { Icon } from "@/components/ui/icon";
@@ -51,6 +52,7 @@ export default async function WalletPage({ searchParams }: { searchParams: Promi
         </section>
       )}
       <section className="border-t-2 pt-5"><h2 className="flex items-center gap-2 text-xl font-extrabold"><Icon name="phone" />{w.lostTitle}</h2><p className="mt-1 text-lg">{w.lostText}</p></section>
+      <LegalLinks className="text-[15px]" />
     </main>
   );
 }

@@ -21,7 +21,9 @@ export const help: typeof enHelp = {
     ["Nasaan ang mga card ko?", "Buksan ang site na ito at pindutin ang \"May loyalty card ako\", o idagdag ito sa home screen mula sa menu ng browser para isang pindot lang."],
     ["Paano ko kukunin ang reward?", "Kapag handa na ang reward, may berdeng Handa na. Sabihin sa staff na gusto mo itong kunin; ibibigay nila mula sa counter phone."],
     ["Nagpalit o nawala ang phone ko", "Ligtas ang stamps mo. Pumunta sa tindahan at sabihin sa staff na ilipat ang card mo. May ipapakita silang QR code na i-scan mo gamit ang bagong phone."],
-    ["Sino ang nakakakita ng numero ko?", "Ang tindahan lang na sinalihan mo. Huling 4 na numero lang ang nakikita ng staff. Mababasa mo ang privacy notice sa join page."],
+    ["Sino ang nakakakita ng numero ko?", "Ang tindahan lang na sinalihan mo. Huling 4 na numero lang ang nakikita ng staff. Pindutin ang Privacy sa ibaba ng kahit anong page para mabasa kung paano ginagamit ang data mo."],
+    ["Paano itigil ang offer texts?", "Buksan ang card mo at mag-scroll sa Ang detalye mo at privacy. Pindutin ang I-off sa tabi ng Offer texts. Hindi maaapektuhan ang stamps mo."],
+    ["Paano burahin ang card ko?", "Buksan ang card at pindutin ang Tanggalin ang card na ito sa ibaba. Mabubura sa tindahang iyon ang pangalan at numero mo. Mawawala ang stamps mo roon, kaya kunin muna ang reward na handa na."],
   ],
   staff: [
     ["Paano magbigay ng stamp?", "Pindutin ang I-scan ang QR ng customer at itapat ang camera sa card ng customer. Saka pindutin ang malaking Magdagdag ng stamp."],
@@ -38,6 +40,8 @@ export const help: typeof enHelp = {
     ["Paano maghanap ng customer?", "Gamitin ang Hanapin ang customer sa itaas ng kahit anong page. I-type ang pangalan o ilang numero ng mobile niya."],
     ["Paano pabalikin ang mga matagal nang hindi bumibisita?", "Sa Customers, pindutin ang Wala nang 30+ araw. May Text button ang mga pumayag sa offers na magbubukas ng handang mensahe."],
     ["Paano magbayad para sa plan?", "Buksan ang Plan, ipadala ang halaga sa GCash o bank transfer, saka sagutan ang form gamit ang reference number at screenshot."],
+    ["Gustong magpabura ng customer", "Hanapin ang customer, buksan, at pindutin ang Tanggalin ang customer sa ilalim ng Privacy. Mabubura ang pangalan at numero niya; mananatili ang mga bisita niya sa totals mo nang walang pangalan."],
+    ["Ano ang dapat kong gawin tungkol sa privacy?", "Gamitin lang ang detalye ng customers para sa loyalty card mo. I-text lang ang mga pumayag sa offers, at tumigil kapag hiniling. Tulungan ang customers na gustong makita, itama o burahin ang detalye nila. Nasa Terms page ang iba pa."],
   ],
   admin: [
     ["Ano ang unang gagawin araw-araw?", "Buksan ang Overview. Nasa Kailangan mong tingnan ang mga bayad na susuriin at mga tindahang kailangang paalalahanan, bawat isa may isang button."],

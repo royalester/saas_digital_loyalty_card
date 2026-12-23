@@ -7,6 +7,7 @@ import type { Dict } from "@/i18n";
 import { getT } from "@/i18n/server";
 import { run, type Result } from "@/lib/action";
 import { localPhone } from "@/lib/phone";
+import { removeCustomer as eraseCustomer, setCustomerOffers } from "@/modules/customers/service";
 import { reverseByOwner } from "@/modules/loyalty/service";
 import { findCustomers } from "@/modules/reports/queries";
 import { requireOwner, signOutOwner } from "@/lib/owner-session";
@@ -89,3 +90,7 @@ export async function findCustomer(q: string) {
 /** An owner correcting a mistake, with a reason, like a manager at the counter. */
 export const undoEntry = async (membershipId: string, entryId: string, reason: string) => save((m) => m.undone, (o) =>
   reverseByOwner(o, { membershipId: id.parse(membershipId), entryId: id.parse(entryId), reason: String(reason).slice(0, 200), idempotencyKey: crypto.randomUUID() }));
+
+/** A customer's privacy request, handled by the owner. Both are saved in the shop's activity log. */
+export const removeCustomer = async (membershipId: string, reason: string) => save((m) => m.customerRemoved, (o) => eraseCustomer(o, id.parse(membershipId), String(reason).slice(0, 200)));
+export const customerOffers = async (membershipId: string, on: boolean) => save((m) => (on ? m.offersOn : m.offersOff), (o) => setCustomerOffers(o, id.parse(membershipId), on === true));

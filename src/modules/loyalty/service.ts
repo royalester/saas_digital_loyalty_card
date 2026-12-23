@@ -1,7 +1,7 @@
 import { and, desc, eq, gte, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Tx } from "@/db/client";
-import { balances, ledgerEntries, rewards } from "@/db/schema";
+import { balances, ledgerEntries, memberships, rewards } from "@/db/schema";
 import { withTenant } from "@/db/with-tenant";
 import { AppError } from "@/lib/errors";
 import { audit } from "@/modules/audit/service";
@@ -19,7 +19,9 @@ const undo = alias(ledgerEntries, "undo");
 /** Locks the card so two actions on it can never overlap. */
 async function lockBalance(tx: Tx, tenantId: string, membershipId: string) {
   const [b] = await tx.select().from(balances).where(and(eq(balances.tenantId, tenantId), eq(balances.membershipId, membershipId))).for("update");
-  if (!b) throw new AppError("card_missing", "Card not found.");
+  // A removed customer's card takes no more stamps or rewards.
+  const [m] = b ? await tx.select({ removedAt: memberships.removedAt }).from(memberships).where(and(eq(memberships.tenantId, tenantId), eq(memberships.id, membershipId))) : [];
+  if (!b || !m || m.removedAt) throw new AppError("card_missing", "Card not found.");
   return b;
 }
 /** A retry of a finished action returns the first result instead of acting again. */

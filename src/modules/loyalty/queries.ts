@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import type { Tx } from "@/db/client";
 import { balances, ledgerEntries, memberships, tenants } from "@/db/schema";
 import { getActiveProgram, listRewards } from "@/modules/programs/queries";
@@ -11,7 +11,7 @@ export async function getCard(tx: Tx, membershipId: string) {
     .from(memberships)
     .innerJoin(balances, eq(balances.membershipId, memberships.id))
     .innerJoin(tenants, eq(tenants.id, memberships.tenantId))
-    .where(eq(memberships.id, membershipId));
+    .where(and(eq(memberships.id, membershipId), isNull(memberships.removedAt)));
   if (!row) return null;
   const t = row.shop.id;
   const { config } = await getActiveProgram(tx, t);

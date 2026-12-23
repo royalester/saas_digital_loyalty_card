@@ -174,6 +174,8 @@ export const memberships = pgTable("memberships", {
   name: text("name").notNull(),
   phone: text("phone").notNull(),
   createdAt: createdAt(),
+  /** Set when the customer is removed. Name and number are wiped; the visit history stays, linked to no one. */
+  removedAt: at("removed_at"),
 }, (t) => [
   unique("memberships_tenant_id_id").on(t.tenantId, t.id),
   unique("memberships_tenant_phone").on(t.tenantId, t.phone),

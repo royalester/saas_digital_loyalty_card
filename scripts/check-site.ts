@@ -39,6 +39,7 @@ try {
     await owner.getByLabel("Invite code").fill(code);
     await owner.getByLabel("Email").fill(email);
     await owner.getByLabel("Password").fill(password);
+    await owner.locator("[name=terms]").check();
     await owner.getByRole("button", { name: "Create account" }).click();
   };
   await signUp("WRONG-CODE");

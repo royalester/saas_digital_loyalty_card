@@ -1,9 +1,12 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { Tx } from "@/db/client";
 import { branches, memberships, plans, subscriptions } from "@/db/schema";
 import { AppError } from "@/lib/errors";
+import { liveMember } from "@/modules/customers/live";
 
-export const GRACE_DAYS = 7;
+import { GRACE_DAYS, STAMP_GRACE_DAYS } from "@/config/plan-rules";
+
+export { GRACE_DAYS, STAMP_GRACE_DAYS };
 const GRACE_MS = GRACE_DAYS * 86_400_000;
 
 /** The only place that decides what a shop's plan allows. */
@@ -15,8 +18,6 @@ export async function getEntitlements(tx: Tx, tenantId: string, now = new Date()
   return plan!;
 }
 
-/** Days after a plan or trial ends before stamping pauses for a shop that has more cards than the Free plan allows. */
-export const STAMP_GRACE_DAYS = 30;
 
 /**
  * pausesAt is set only for an unpaid shop with more cards than the Free plan allows: stamping stops on that date.
@@ -28,7 +29,7 @@ export async function stampingStatus(tx: Tx, tenantId: string, now = new Date())
   const limit = free?.maxMembers ?? null;
   const ended = !sub || (sub.endsAt !== null && sub.endsAt <= now);
   if (!ended || limit === null) return { pausesAt: null, paused: false, members: 0, limit };
-  const members = await tx.$count(memberships, eq(memberships.tenantId, tenantId));
+  const members = await tx.$count(memberships, and(eq(memberships.tenantId, tenantId), liveMember()));
   if (members <= limit) return { pausesAt: null, paused: false, members, limit };
   const pausesAt = new Date((sub?.endsAt?.getTime() ?? 0) + STAMP_GRACE_DAYS * 86_400_000);
   return { pausesAt, paused: now >= pausesAt, members, limit };
@@ -41,7 +42,7 @@ export async function assertCanStamp(tx: Tx, tenantId: string, now = new Date())
 /** Only new sign-ups are blocked here. Stamping has its own, later limit: see stampingStatus. */
 export async function assertCanAddMember(tx: Tx, tenantId: string) {
   const plan = await getEntitlements(tx, tenantId);
-  if (plan.maxMembers !== null && (await tx.$count(memberships, eq(memberships.tenantId, tenantId))) >= plan.maxMembers)
+  if (plan.maxMembers !== null && (await tx.$count(memberships, and(eq(memberships.tenantId, tenantId), liveMember()))) >= plan.maxMembers)
     throw new AppError("plan_members", "This shop can't accept new cards right now. Please ask the staff.");
 }
 export async function assertCanAddBranch(tx: Tx, tenantId: string) {

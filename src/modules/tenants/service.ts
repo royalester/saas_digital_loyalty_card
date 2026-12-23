@@ -4,8 +4,8 @@ import { shopTemplates, shopTypes } from "@/config/shop-templates";
 import { systemDb } from "@/db/client";
 import { branches, programs, programVersions, rewards, subscriptions, tenants, tenantUsers, tiers } from "@/db/schema";
 import { AppError } from "@/lib/errors";
+import { TRIAL_DAYS } from "@/config/plan-rules";
 
-const TRIAL_DAYS = 14;
 export const createShopInput = z.object({
   name: z.string().trim().min(2).max(40),
   shopType: z.enum(shopTypes),
