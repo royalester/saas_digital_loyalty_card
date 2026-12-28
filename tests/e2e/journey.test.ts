@@ -4,7 +4,7 @@ import jsQR from "jsqr";
 import { PNG } from "pngjs";
 import { confirmDialog, findAtCounter, newPage, pin } from "./helpers";
 
-const shops = () => JSON.parse(readFileSync("./.data/e2e.json", "utf8")) as Record<string, { slug: string; pair: string }>;
+const shops = () => JSON.parse(readFileSync(`${process.env.E2E_DB ?? "./.data/e2e"}.json`, "utf8")) as Record<string, { slug: string; pair: string }>;
 const shot = (p: Page, name: string) => p.screenshot({ path: `test-results/${name}.png`, fullPage: true });
 
 for (const c of [
@@ -79,8 +79,8 @@ for (const c of [
     await other.goto(path);
     await other.getByRole("button", { name: "Move my card" }).click();
     await other.waitForURL(/\/wallet\//);
-    await customer.goto(customer.url());
-    await expect(customer.getByRole("heading")).toContainText("couldn't find");
+    // The old phone notices by itself. Loading the page here would collide with its own reload.
+    await expect(customer.getByRole("heading", { name: /couldn't find|hindi.*(makita|mahanap)/i })).toBeVisible({ timeout: 20_000 });
     expect(errors).toEqual([]);
   });
 }

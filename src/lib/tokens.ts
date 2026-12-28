@@ -91,3 +91,14 @@ export async function readAdmin(token: string): Promise<string | null> {
     return null;
   }
 }
+
+/** After an owner opens a valid password-reset link: lets them set a new password for 15 minutes, even if the first try is rejected. */
+export const RESET_SECONDS = 15 * 60;
+export const signReset = (userId: string) => sign("reset", { u: userId }, RESET_SECONDS);
+export async function readReset(token: string): Promise<string | null> {
+  try {
+    return (await verify("reset", token)).u ?? null;
+  } catch {
+    return null;
+  }
+}

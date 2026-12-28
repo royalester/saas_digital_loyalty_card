@@ -6,8 +6,9 @@ import { withTenant } from "../../src/db/with-tenant";
 import { addStaff, createPairing } from "../../src/modules/staff/service";
 import { createShop } from "../../src/modules/tenants/service";
 
-rmSync("./.data/e2e", { recursive: true, force: true });
-mkdirSync("./.data/e2e", { recursive: true });
+const dir = process.env.PGLITE_DIR ?? "./.data/e2e";
+rmSync(dir, { recursive: true, force: true });
+mkdirSync(dir, { recursive: true });
 await migrate((await systemDb()) as never, { migrationsFolder: "src/db/migrations" });
 const out: Record<string, { slug: string; pair: string }> = {};
 for (const type of ["cafe", "laundry", "salon"] as const) {
@@ -18,5 +19,5 @@ for (const type of ["cafe", "laundry", "salon"] as const) {
   const [b] = await withTenant(shop.id, (tx) => tx.select().from(branches));
   out[type] = { slug: shop.slug, pair: `/staff/pair?code=${await createPairing(shop.id, b!.id, "Counter")}` };
 }
-writeFileSync("./.data/e2e.json", JSON.stringify(out));
+writeFileSync(`${dir}.json`, JSON.stringify(out));
 await closeDb();

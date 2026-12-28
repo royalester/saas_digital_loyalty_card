@@ -3,7 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 /** Uses its own throwaway database, so local sample shops are never touched. */
 // Set E2E_PORT when another program is using 3100.
 const port = process.env.E2E_PORT ?? "3100";
-const env = { PGLITE_DIR: "./.data/e2e", APP_SECRET: "e2e-only-secret-e2e-only-secret-000000", APP_URL: `http://localhost:${port}`, DATABASE_URL: "" };
+// Set E2E_DB as well to run two parts of the suite side by side.
+const env = { PGLITE_DIR: process.env.E2E_DB ?? "./.data/e2e", APP_SECRET: "e2e-only-secret-e2e-only-secret-000000", APP_URL: `http://localhost:${port}`, DATABASE_URL: "" };
 export default defineConfig({
   testDir: "tests/e2e",
   timeout: 60_000,

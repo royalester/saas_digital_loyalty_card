@@ -183,12 +183,13 @@ There is no existing code to reuse; the project folder is empty.
 |---|---|
 | 0 Foundation | Done. Vercel and Supabase connected, both in Singapore |
 | Design gate | Approved. Source: `design/theme-mockups.html` |
-| 1 Shops and isolation | Done. Owners sign up with an invite code during the pilot. Password reset needs an email service |
+| 1 Shops and isolation | Done. Owners sign up with an invite code during the pilot. Forgot-password screens built; reset emails need an email service (see HANDOVER.md) |
 | 2 Loyalty engine | Rules, ledger, rewards, levels and the owner's editor done |
 | 3 Customer and staff | Join, wallet, live card, PIN, scanner, earn, redeem, undo and card transfer done. Test version online at https://konekplus-loyalty.vercel.app. Real-phone testing to do |
 | 4 Owner tools | Overview, customers, win-back texts, team, phones, card design, logo and photo upload, poster and CSV export done |
 | 5 Billing and admin | Admin panel at `/admin` (shops, pause, plan changes, staff help, owner accounts, logged customer lookup, payments, settings, admin log) and owner Plan page with GCash/bank proof upload done. Your payment details still to be entered in admin Settings |
-| 6 Launch | Privacy notice and Terms in English and Filipino (`/privacy`, `/terms`), owners agree at sign-up, customers and owners can stop offer texts or erase a card, and a daily job erases cards with no visit for 2 years. Still to do: company details in `src/config/brand.ts`, a legal review, `CRON_SECRET` on Vercel |
+| Easy navigation | English/Filipino switch, tours, search, help page and new layouts for every role done |
+| 6 Launch | Privacy notice and Terms in English and Filipino (`/privacy`, `/terms`), owners agree at sign-up, customers and owners can stop offer texts or erase a card, and a daily job erases cards with no visit for 2 years. Still to do: company details in `src/config/brand.ts`, a legal review, `CRON_SECRET` on Vercel. See [HANDOVER.md](HANDOVER.md) for outside services to connect |
 
 ## Admin accounts
 

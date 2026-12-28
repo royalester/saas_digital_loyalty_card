@@ -14,6 +14,7 @@ export default async function SignIn() {
   return (
     <Frame title={a.signInTitle}>
       <ActionForm action={signIn} submit={a.signIn}><Field label={a.email} name="email" type="email" autoComplete="email" required /><Field label={a.password} name="password" type="password" autoComplete="current-password" required /></ActionForm>
+      <p><Link className="font-bold underline" href="/dashboard/forgot">{a.forgot}</Link></p>
       <p>{a.haveInvite} <Link className="font-bold underline" href="/dashboard/sign-up">{a.create}</Link></p>
     </Frame>
   );
