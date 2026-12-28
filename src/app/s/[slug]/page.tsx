@@ -11,7 +11,7 @@ import { getT, monthYear } from "@/i18n/server";
 import { currentWallet } from "@/lib/session";
 import { getActiveProgram } from "@/modules/programs/queries";
 import { publicReviews } from "@/modules/reviews/service";
-import { findShop } from "@/modules/tenants/service";
+import { findShop, findShopLook } from "@/modules/tenants/service";
 import { getTheme } from "@/themes/registry";
 import { ruleText, toShopView } from "@/themes/view";
 import { JoinForm } from "./join-form";
@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function JoinPage({ params }: Props) {
-  const shop = await findShop((await params).slug);
+  const shop = await findShopLook((await params).slug);
   if (!shop) notFound();
   const wallet = await currentWallet();
   if (wallet) {

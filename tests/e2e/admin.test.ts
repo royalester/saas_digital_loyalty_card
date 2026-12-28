@@ -28,6 +28,7 @@ test("admin sets payment details, approves an owner's payment, helps a shop and 
   await expect(owner.getByText("Online payment details are coming soon.")).toBeVisible();
 
   await boss.getByRole("link", { name: "Settings" }).click();
+  await boss.getByRole("link", { name: "Payment details" }).click();
   await boss.locator("[name=gcashName]").fill("Konek Plus Test");
   await boss.locator("[name=gcashNumber]").fill("0917 000 1234");
   await boss.getByRole("button", { name: "Save payment details" }).click();
@@ -105,7 +106,7 @@ test("admin sets payment details, approves an owner's payment, helps a shop and 
   const phone = await open(360);
   await phone.goto("/demo");
   await phone.getByRole("button", { name: "Open admin panel" }).click();
-  for (const tab of ["", "/shops", "/payments", "/settings", "/log", "/shops/" + boss.url().split("/").at(-1), "/shops/" + boss.url().split("/").at(-1) + "?tab=team"]) {
+  for (const tab of ["", "/shops", "/payments", "/settings", "/settings?tab=plans", "/settings?tab=payments", "/log", "/shops/" + boss.url().split("/").at(-1), "/shops/" + boss.url().split("/").at(-1) + "?tab=team", "/shops/" + boss.url().split("/").at(-1) + "?tab=features"]) {
     await phone.goto("/admin" + tab);
     expect(await phone.evaluate(() => document.documentElement.scrollWidth), tab).toBeLessThanOrEqual(360);
   }

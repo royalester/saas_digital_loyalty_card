@@ -14,10 +14,10 @@ import { deleteReview, saveReview } from "../actions";
 
 const MAX = 500;
 type Review = { rating: number; body: string; status: ReviewStatus; displayName: string };
-type Props = { id: string; shop: string; slug: string; canReview: boolean; review: Review | null };
+type Props = { id: string; shop: string; slug: string; open: boolean; canReview: boolean; review: Review | null };
 
 /** "Rate your visit": open only after a real visit. Each save waits for the shop's approval again. */
-export function CardReview({ id, shop, slug, canReview, review }: Props) {
+export function CardReview({ id, shop, slug, open, canReview, review }: Props) {
   const t = useT();
   const r = t.reviews.card;
   const router = useRouter();
@@ -51,9 +51,9 @@ export function CardReview({ id, shop, slug, canReview, review }: Props) {
           <Stars value={review.rating} label={t.reviews.stars(review.rating)} />
           {review.body && <p className="whitespace-pre-line [overflow-wrap:anywhere]">{review.body}</p>}
           <p className="text-[15px] text-[#4b4f59]">{r.as(review.displayName)}</p>
-          <p className="font-bold" data-testid="review-status">{r.status[review.status]}</p>
+          {open && <p className="font-bold" data-testid="review-status">{r.status[review.status]}</p>}
           <div className="flex flex-wrap items-center gap-x-3">
-            <button type="button" className={outline} onClick={() => { setRating(review.rating); setBody(review.body); setEditing(true); }}>{r.edit}</button>
+            {open && <button type="button" className={outline} onClick={() => { setRating(review.rating); setBody(review.body); setEditing(true); }}>{r.edit}</button>}
             <ConfirmButton label={r.remove} title={r.removeTitle} text={r.removeText} confirm={r.remove} action={deleteReview.bind(null, id)} onDone={() => { setRating(0); setBody(""); setEditing(true); router.refresh(); }} />
           </div>
         </div>
@@ -81,7 +81,7 @@ export function CardReview({ id, shop, slug, canReview, review }: Props) {
           </div>
         </form>
       )}
-      <Link href={`/s/${slug}/reviews`} className={`${quiet} justify-self-start`}>{t.reviews.public.title(shop)}</Link>
+      {open && <Link href={`/s/${slug}/reviews`} className={`${quiet} justify-self-start`}>{t.reviews.public.title(shop)}</Link>}
     </section>
   );
 }

@@ -13,7 +13,7 @@ export default async function CardPage({ params, searchParams }: Props) {
   if (!card || !mine) notFound();
   return (
     <CardLive initial={card} fresh={fresh === "1"} privacy={<>
-      {review && <CardReview id={card.view.id} shop={mine.shop} slug={mine.slug} canReview={review.canReview} review={review.review} />}
+      {review && (review.open || review.review) && <CardReview open={review.open} id={card.view.id} shop={mine.shop} slug={mine.slug} canReview={review.canReview} review={review.review} />}
       <CardPrivacy id={card.view.id} shop={mine.shop} slug={mine.slug} name={mine.name} phone={mine.phone} offers={mine.offers} />
     </>} />
   );

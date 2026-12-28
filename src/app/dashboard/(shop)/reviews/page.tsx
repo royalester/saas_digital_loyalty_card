@@ -1,4 +1,8 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Locked } from "@/components/features/locked";
+import { isHidden } from "@/config/features";
+import { accessFor } from "@/modules/features/service";
 import { Stars } from "@/components/reviews/stars";
 import { Empty } from "@/components/ui/empty";
 import { Icon } from "@/components/ui/icon";
@@ -15,6 +19,12 @@ type Props = { searchParams: Promise<{ status?: string }> };
 
 export default async function ReviewsPage({ searchParams }: Props) {
   const owner = await requireOwner();
+  const access = (await accessFor(owner.tenantId)).reviews;
+  if (isHidden(access)) notFound();
+  if (access === "locked") {
+    const [t, { counts }] = [await getT(), await reviewsForOwner(owner, "pending")];
+    return <div className="grid gap-7"><PageHead title={t.reviews.owner.title} text={t.reviews.owner.text} /><Locked tenantId={owner.tenantId} feature="reviews" kept={counts.pending + counts.approved + counts.rejected > 0} /></div>;
+  }
   const wanted = (await searchParams).status;
   const status = TABS.find((s) => s === wanted) ?? "pending";
   const [t, d, { rows, counts }] = await Promise.all([getT(), dates(), reviewsForOwner(owner, status)]);

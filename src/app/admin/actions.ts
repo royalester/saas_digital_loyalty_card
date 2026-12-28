@@ -3,7 +3,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { Dict } from "@/i18n";
-import { getT } from "@/i18n/server";
+import { getLang, getT } from "@/i18n/server";
+import type { FeatureKey } from "@/config/features";
+import * as offer from "@/modules/features/admin";
+import { featureText } from "@/modules/features/service";
 import { run, type Result } from "@/lib/action";
 import { currentAdmin, requireAdmin, signOutAdmin, type Admin } from "@/lib/admin-session";
 import { AppError } from "@/lib/errors";
@@ -98,6 +101,34 @@ export async function lookupCustomer(tenantId: string, _: Lookup, f: FormData): 
 export const approve = async (paymentId: string) => act((m) => m.approved, (a) => approvePayment(a.userId, z.uuid().parse(paymentId)));
 export const reject = async (paymentId: string, _: FormState, f: FormData) => act((m) => m.rejected, (a) => rejectPayment(a.userId, z.uuid().parse(paymentId), text(f, "note")));
 export const saveSettings = async (_: FormState, f: FormData) => act((m) => m.settingsSaved, (a) => admin.saveSettings(a, Object.fromEntries(f)));
+
+/* ---------- Features and plans ---------- */
+
+const planForm = (f: FormData) => ({ ...Object.fromEntries(f), features: f.getAll("features") });
+/** What a change would do to shops, in words, to read before saving. Empty when no shop is affected. */
+async function preview(work: () => Promise<offer.Impact>): Promise<Result<string[]>> {
+  await requireAdmin();
+  const [t, lang] = await Promise.all([getT(), getLang()]);
+  const g = t.features.admin;
+  return run(async () => {
+    const [i, { features }] = [await work(), await offer.catalogue()];
+    const name = (key: FeatureKey) => featureText(t, lang, key, features.find((f) => f.key === key)?.copy).name;
+    return [
+      ...i.lose.map((x) => g.lose(x.n, name(x.key))), ...i.gain.map((x) => g.gain(x.n, name(x.key))),
+      ...(i.overCustomers ? [g.overCustomers(i.overCustomers)] : []), ...(i.stampsMayPause ? [g.stampsMayPause] : []), ...(i.overStaff ? [g.overStaff(i.overStaff)] : []),
+    ];
+  });
+}
+async function change(message: (m: Dict["features"]["admin"]["msg"]) => string, work: (a: Admin) => Promise<unknown>): Promise<Result<string>> {
+  const text = message((await getT()).features.admin.msg);
+  return act(() => text, work);
+}
+export const previewFeature = async (key: string, f: FormData) => preview(() => offer.featureImpact(key, Object.fromEntries(f)));
+export const saveFeature = async (key: string, f: FormData) => change((m) => m.feature, (a) => offer.saveFeature(a, key, Object.fromEntries(f)));
+export const previewPlan = async (planId: string | null, f: FormData) => preview(() => offer.planImpact(planId, planForm(f)));
+export const savePlan = async (planId: string | null, f: FormData) => change((m) => (planId ? m.plan : m.created), (a) => offer.savePlan(a, planId, planForm(f)));
+export const setPlanActive = async (planId: string, active: boolean) => change((m) => (active ? m.restored : m.retired), (a) => offer.setPlanActive(a, planId, active === true));
+export const setOverride = async (tenantId: string, key: string, _: FormState, f: FormData) => change((m) => m.override, (a) => offer.setOverride(a, tenantId, key, Object.fromEntries(f)));
 
 /** The header search. Shops only; customer data never comes up here. */
 export async function findShop(q: string) {

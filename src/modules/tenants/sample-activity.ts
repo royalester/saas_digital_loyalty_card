@@ -100,7 +100,7 @@ export async function fillSampleActivity(now = new Date()) {
   const [, labada, salon] = shops;
   const done = await db.select({ id: paymentSubmissions.id }).from(paymentSubmissions).where(and(eq(paymentSubmissions.tenantId, salon!.id)));
   if (!done.length) {
-    const paid = await submitPayment(await owner(salon!.id), { planId: "starter", months: "1", method: "gcash", reference: "9001 234 5678" }, await receipt("9001 234 5678", "₱399.00"));
+    const paid = await submitPayment(await owner(salon!.id), { planId: "pro", months: "1", method: "gcash", reference: "9001 234 5678" }, await receipt("9001 234 5678", "₱799.00"));
     await approvePayment(SAMPLE_ADMIN.userId, paid, new Date(now.getTime() - 20 * DAY));
     await submitPayment(await owner(labada!.id), { planId: "pro", months: "3", method: "gcash", reference: "9002 345 6789" }, await receipt("9002 345 6789", "₱2,397.00"));
   }

@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { Notice } from "@/components/ui/empty";
 import { AppShell } from "@/components/ui/shell";
 import { getT, dates } from "@/i18n/server";
+import { isHidden } from "@/config/features";
+import { accessFor } from "@/modules/features/service";
 import { requireOwner } from "@/lib/owner-session";
 import { planNotice } from "@/modules/billing/service";
 import { waitingReviews } from "@/modules/reviews/service";
@@ -13,7 +15,7 @@ import { OwnerSearch } from "./owner-search";
 export const metadata: Metadata = { title: "Dashboard" };
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
   const { tenantId, shop } = await requireOwner();
-  const [t, d, plan, waiting] = await Promise.all([getT(), dates(), planNotice(tenantId), waitingReviews(tenantId)]);
+  const [t, d, plan, waiting, access] = await Promise.all([getT(), dates(), planNotice(tenantId), waitingReviews(tenantId), accessFor(tenantId)]);
   const n = t.owner.nav;
   const nav = [
     { href: "/dashboard", label: n.home, icon: "home", tour: "nav-home", exact: true },
@@ -21,7 +23,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     { href: "/dashboard/rewards", label: n.rewards, icon: "gift", tour: "nav-rewards" },
     { href: "/dashboard/design", label: n.design, icon: "design", tour: "nav-design" },
     { href: "/dashboard/team", label: n.team, icon: "team", tour: "nav-team" },
-    { href: "/dashboard/reviews", label: n.reviews, icon: "star", tour: "nav-reviews", badge: waiting ? String(waiting) : undefined },
+    ...(isHidden(access.reviews) ? [] : [{ href: "/dashboard/reviews", label: n.reviews, icon: access.reviews === "locked" ? "lock" : "star", tour: "nav-reviews", badge: waiting ? String(waiting) : undefined } as const]),
     { href: "/dashboard/billing", label: n.plan, icon: "plan", tour: "nav-billing", badge: plan.urgent ? "!" : undefined },
     { href: "/help#owner", label: n.help, icon: "help", tour: "nav-help" },
   ] as const;

@@ -5,6 +5,9 @@ import { systemDb } from "@/db/client";
 import { branches, programs, programVersions, rewards, subscriptions, tenants, tenantUsers, tiers } from "@/db/schema";
 import { AppError } from "@/lib/errors";
 import { TRIAL_DAYS } from "@/config/plan-rules";
+import { withTenant } from "@/db/with-tenant";
+import { hasFeature } from "@/modules/billing/entitlements";
+import { currentLook } from "@/themes/ids";
 
 export const createShopInput = z.object({
   name: z.string().trim().min(2).max(40),
@@ -45,4 +48,9 @@ export async function findShop(slug: string) {
   const db = await systemDb();
   const [shop] = await db.select().from(tenants).where(eq(tenants.slug, slug));
   return shop ?? null;
+}
+/** The same shop as customers see it: its design follows its plan. Use this for anything that draws the shop. */
+export async function findShopLook(slug: string) {
+  const shop = await findShop(slug);
+  return shop && currentLook(shop, await withTenant(shop.id, (tx) => hasFeature(tx, shop.id, "designs")));
 }

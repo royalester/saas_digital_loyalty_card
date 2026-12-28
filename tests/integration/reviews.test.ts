@@ -30,7 +30,7 @@ describe("names on reviews", () => {
 describe("writing a review", () => {
   it("needs a real visit that wasn't undone", async () => {
     const s = await makeShop("cafe"), m = await makeMember(s.shop.id);
-    expect(await myReview(m.walletId, m.membershipId)).toEqual({ canReview: false, review: null });
+    expect(await myReview(m.walletId, m.membershipId)).toEqual({ open: true, canReview: false, review: null });
     await expect(saveMyReview(m.walletId, m.membershipId, { rating: 5 })).rejects.toMatchObject({ code: "review_no_visit" });
     const done = await earn(s.staff, { membershipId: m.membershipId, idempotencyKey: key() });
     await reverse(s.manager, { membershipId: m.membershipId, entryId: done.entry.id, reason: "Wrong customer", idempotencyKey: key() });

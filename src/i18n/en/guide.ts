@@ -41,6 +41,7 @@ export const help = {
     ["How do I find a customer?", "Use Find a customer at the top of any page. Type a name or a few digits of their number."],
     ["How do I invite back quiet customers?", "On Customers, tap Away 30+ days. Customers who agreed to offers have a Text button that opens a ready message."],
     ["How do I pay for a plan?", "Open Plan, send the amount by GCash or bank transfer, then fill in the form with the reference number and a screenshot."],
+    ["Why does a page say Not in your plan?", "That feature comes with a higher plan or as an add-on. The page shows the price. Anything you already set up is saved and comes back when you upgrade."],
     ["How do reviews work?", "Customers can review your shop after a visit. New reviews wait under Reviews until you tap Show it. Shown reviews appear on your join page and your public reviews page, which you can share."],
     ["A customer asked to be deleted", "Find the customer, open them, and tap Remove customer under Privacy. Their name and number are erased; their visits stay in your totals without a name."],
     ["What must I do about privacy?", "Use customer details only for your loyalty card. Text only customers who agreed to offers, and stop when asked. Help customers who ask to see, fix or delete their details. The Terms page explains the rest."],
@@ -48,6 +49,8 @@ export const help = {
   admin: [
     ["What should I do first each day?", "Open Overview. Needs your attention lists payments to check and shops that need a nudge, each with one button."],
     ["How do I approve a payment?", "Open Payments, compare the receipt with your GCash or bank app, then tap Approve. The shop's plan updates at once."],
+    ["How do I change prices or what plans include?", "Open Settings. Features turns each feature on or off and sets its add-on price. Plans sets prices, limits and what's included. You see how many shops a change affects before you save."],
+    ["How do I give one shop a feature?", "Open the shop, then Features. Choose Always on or Always off, with a reason and a last day if you want one."],
     ["Can I see a shop's customers?", "Only counts, and one customer at a time with their exact number and a reason. Every lookup is saved in the admin log."],
     ["How do I pause a shop?", "Open the shop, tap Pause and give a reason. Staff can't add stamps until you resume it. Customers keep their cards."],
   ] satisfies QA[],

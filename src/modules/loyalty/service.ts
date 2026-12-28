@@ -5,7 +5,7 @@ import { balances, ledgerEntries, memberships, rewards } from "@/db/schema";
 import { withTenant } from "@/db/with-tenant";
 import { AppError } from "@/lib/errors";
 import { audit } from "@/modules/audit/service";
-import { assertCanStamp } from "@/modules/billing/entitlements";
+import { assertCanStamp, hasFeature } from "@/modules/billing/entitlements";
 import { computeEarn, pickTier, unitsToExpire, type EarnEvent } from "@/modules/programs/engine";
 import { getActiveProgram, listTiers } from "@/modules/programs/queries";
 import { unitName } from "@/modules/programs/schema";
@@ -47,7 +47,8 @@ async function expireDue(tx: Tx, tenantId: string, membershipId: string, balance
 /** Current tier from visits in each tier's rolling window. Reversed visits do not count. */
 export async function currentTier(tx: Tx, tenantId: string, membershipId: string, now = new Date()) {
   const all = await listTiers(tx, tenantId);
-  if (!all.length) return null;
+  // Levels are kept while the shop's plan leaves them out, but they give no bonus.
+  if (!all.length || !(await hasFeature(tx, tenantId, "levels", now))) return null;
   const since = (months: number) => {
     const d = new Date(now);
     d.setUTCMonth(d.getUTCMonth() - months);

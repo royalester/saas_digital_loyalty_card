@@ -9,7 +9,7 @@ import { audit } from "@/modules/audit/service";
 import { getCard } from "@/modules/loyalty/queries";
 import { liveMember } from "@/modules/customers/live";
 import { getActiveProgram } from "@/modules/programs/queries";
-import { getEntitlements } from "@/modules/billing/entitlements";
+import { assertFeature, getEntitlements } from "@/modules/billing/entitlements";
 
 const ago = (days: number) => new Date(Date.now() - days * 86_400_000);
 /** Midnight in Manila, which is always UTC+8. */
@@ -103,6 +103,7 @@ export const customers = (tenantId: string, f: CustomerFilter) => withTenant(ten
 const isoDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }); // 2026-12-22
 /** Every customer matching the filter, as spreadsheet rows. Logged, because it hands over personal data. */
 export const exportCustomers = (tenantId: string, f: CustomerFilter, actor: string) => withTenant(tenantId, async (tx) => {
+  await assertFeature(tx, tenantId, "export");
   const [rows, program] = await Promise.all([customerQuery(tx, tenantId, f), getActiveProgram(tx, tenantId)]);
   await audit(tx, tenantId, actor, "customers.exported", { count: rows.length, search: f.search ?? null, inactiveDays: f.inactiveDays ?? null });
   return [

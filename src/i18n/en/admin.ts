@@ -75,7 +75,7 @@ export const admin = {
     back: "All shops",
     joinPage: "Join page",
     poster: "Poster",
-    tabs: { summary: "Summary", plan: "Plan & payments", team: "Staff & phones", support: "Support", log: "Log" },
+    tabs: { summary: "Summary", plan: "Plan & payments", features: "Features", team: "Staff & phones", support: "Support", log: "Log" },
     stats: { plan: "Plan", ends: "Plan ends", customers: "Customers", visits: "Visits, last 30 days" },
     pause: "Pause shop",
     pauseTitle: "Pause this shop?",
@@ -167,7 +167,7 @@ export const admin = {
   log: {
     title: "Admin log",
     text: "Every admin action, newest first, with its reason.",
-    filters: { all: "Everything", payments: "Payments", plans: "Plans", shops: "Pause and resume", support: "Support", customers: "Customer lookups", settings: "Settings" },
+    filters: { all: "Everything", payments: "Payments", plans: "Plans", features: "Features", shops: "Pause and resume", support: "Support", customers: "Customer lookups", settings: "Settings" },
     empty: "Nothing here yet.",
     back: "Newer",
     next: "Older",
@@ -176,6 +176,8 @@ export const admin = {
     "payment.approved": "Approved a payment", "payment.rejected": "Rejected a payment", "plan.set": "Changed the plan", "shop.suspended": "Paused the shop",
     "shop.resumed": "Resumed the shop", "staff.unlocked": "Unlocked a staff PIN", "device.disconnected": "Disconnected a phone", "owner.disabled": "Disabled an owner account",
     "owner.enabled": "Enabled an owner account", "customer.lookup": "Looked up a customer", "settings.payment": "Changed payment details",
+    "feature.changed": "Changed a feature", "feature.override": "Set a feature for one shop", "feature.override_removed": "Returned a feature to the plan",
+    "plan.created": "Created a plan", "plan.changed": "Edited a plan's price or contents", "plan.retired": "Retired a plan", "plan.restored": "Put a plan back on sale",
   } as Record<string, string>,
   notFound: "(not found)",
 };

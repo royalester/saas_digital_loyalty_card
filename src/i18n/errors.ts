@@ -17,6 +17,13 @@ const fil: Record<string, string> = {
   "This email already has an account. Sign in instead.": "May account na ang email na ito. Mag-sign in na lang.",
   "Attach a screenshot of your receipt.": "Mag-attach ng screenshot ng resibo mo.",
   "Choose a picture first.": "Pumili muna ng larawan.",
+  "Your plan doesn't include this. See the Plan page.": "Hindi ito kasama sa plan mo. Tingnan ang Plan page.",
+  "This shop isn't taking reviews right now.": "Hindi muna tumatanggap ng reviews ang tindahang ito.",
+  "Add-ons go on top of a paid plan. Choose a plan first.": "Idinadagdag ang add-ons sa bayad na plan. Pumili muna ng plan.",
+  "One of those add-ons isn't available for this plan. Refresh the page and choose again.": "Hindi available sa plan na ito ang isa sa mga add-on. I-refresh ang page at pumili ulit.",
+  "Choose at least one add-on.": "Pumili ng kahit isang add-on.",
+  "Please refresh the page.": "Paki-refresh ang page.",
+  "This shop's plan has ended or changed, so the add-on has nothing to go on. Reject this payment, or sort out the plan first.": "Tapos na o nagbago ang plan ng tindahan, kaya walang mapaglalagyan ang add-on. Tanggihan ang bayad, o ayusin muna ang plan.",
   "Choose a plan.": "Pumili ng plan.",
   "Enter the reference number from your receipt.": "Ilagay ang reference number mula sa resibo mo.",
   "Enter what you count, such as kg or cup.": "Ilagay kung ano ang binibilang mo, gaya ng kg o cup.",
@@ -66,6 +73,7 @@ const fil: Record<string, string> = {
 const patterns: [RegExp, (m: RegExpExecArray) => string][] = [
   [/^That is not enough to earn a (stamp|point)\.$/, (m) => `Kulang pa ito para sa isang ${m[1]}.`],
   [/^This reward needs (\d+)\. The card has (\d+)\.$/, (m) => `Kailangan ng reward na ito ang ${m[1]}. ${m[2]} lang ang nasa card.`],
+  [/^Your plan allows up to (\d+) staff\. Remove someone or upgrade on the Plan page\.$/, (m) => `Hanggang ${m[1]} staff ang plan mo. Magtanggal ng tao o mag-upgrade sa Plan page.`],
   [/^Enter a number with up to (\d+) decimals\.$/, (m) => `Maglagay ng numero na may hanggang ${m[1]} decimal.`],
   [/^Too many wrong tries\. Try again in (\d+) minutes\.$/, (m) => `Sobrang daming maling subok. Subukan ulit pagkalipas ng ${m[1]} minuto.`],
 ];

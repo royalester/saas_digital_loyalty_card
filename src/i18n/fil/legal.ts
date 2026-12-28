@@ -246,7 +246,8 @@ const terms: LegalDoc = {
       id: "plans", title: "Plans at bayad", body: [
         { list: [
           `May ${TRIAL_DAYS}-araw na libreng trial ng Pro plan ang mga bagong tindahan. Walang hinihinging detalye ng bayad.`,
-          "Nasa Plan page ang presyo at limitasyon. Sasabihin namin bago magbago ang presyo; sa susunod mong bayad magsisimula ang bagong presyo.",
+          "Nasa Plan page ang presyo, limitasyon at features ng bawat plan, at ang mga add-on. Idinadagdag ang add-ons sa bayad na plan at kasabay nitong natatapos. Kapag hindi na kasama sa plan mo ang isang feature, mananatili ang na-set up mo pero hindi gagamitin hangga't wala ulit sa iyo ang feature.",
+          "Sasabihin namin bago magbago ang presyo; sa susunod mong bayad magsisimula ang bagong presyo.",
           "Magbayad sa GCash o bank transfer at i-upload ang resibo. Mapapahaba ang plan mo kapag nasuri na namin ang bayad. Hindi nire-refund ang bayad, maliban kung hinihingi ng batas.",
           `Kapag natapos ang bayad na plan, gagana pa ito nang ${GRACE_DAYS} araw. Saka lilipat ang tindahan sa Free plan, at gagana pa rin ang mga dating card.`,
           "Kapag lampas na sa limit ng customers ng plan, hindi na makakasali ang bagong customers hangga't hindi nag-a-upgrade ang tindahan.",

@@ -41,6 +41,7 @@ export const help: typeof enHelp = {
     ["Paano maghanap ng customer?", "Gamitin ang Hanapin ang customer sa itaas ng kahit anong page. I-type ang pangalan o ilang numero ng mobile niya."],
     ["Paano pabalikin ang mga matagal nang hindi bumibisita?", "Sa Customers, pindutin ang Wala nang 30+ araw. May Text button ang mga pumayag sa offers na magbubukas ng handang mensahe."],
     ["Paano magbayad para sa plan?", "Buksan ang Plan, ipadala ang halaga sa GCash o bank transfer, saka sagutan ang form gamit ang reference number at screenshot."],
+    ["Bakit may nakasulat na Wala sa plan mo?", "Kasama ang feature na iyon sa mas mataas na plan o bilang add-on. Nasa page ang presyo. Naka-save ang mga na-set up mo na at babalik kapag nag-upgrade ka."],
     ["Paano gumagana ang reviews?", "Puwedeng mag-review ang customers pagkatapos bumisita. Naghihintay ang mga bagong review sa Reviews hanggang pindutin mo ang Ipakita. Lumalabas ang mga ipinapakita sa join page at public reviews page mo, na puwede mong i-share."],
     ["Gustong magpabura ng customer", "Hanapin ang customer, buksan, at pindutin ang Tanggalin ang customer sa ilalim ng Privacy. Mabubura ang pangalan at numero niya; mananatili ang mga bisita niya sa totals mo nang walang pangalan."],
     ["Ano ang dapat kong gawin tungkol sa privacy?", "Gamitin lang ang detalye ng customers para sa loyalty card mo. I-text lang ang mga pumayag sa offers, at tumigil kapag hiniling. Tulungan ang customers na gustong makita, itama o burahin ang detalye nila. Nasa Terms page ang iba pa."],
@@ -48,6 +49,8 @@ export const help: typeof enHelp = {
   admin: [
     ["Ano ang unang gagawin araw-araw?", "Buksan ang Overview. Nasa Kailangan mong tingnan ang mga bayad na susuriin at mga tindahang kailangang paalalahanan, bawat isa may isang button."],
     ["Paano aprubahan ang bayad?", "Buksan ang Payments, ikumpara ang resibo sa GCash o bank app mo, saka pindutin ang Aprubahan. Agad na mag-a-update ang plan ng tindahan."],
+    ["Paano baguhin ang presyo o laman ng mga plan?", "Buksan ang Settings. Sa Features, i-on o i-off ang bawat feature at itakda ang presyo nito bilang add-on. Sa Mga plan, itakda ang presyo, limit at mga kasama. Makikita mo kung ilang tindahan ang maaapektuhan bago mo i-save."],
+    ["Paano magbigay ng feature sa isang tindahan?", "Buksan ang tindahan, saka ang Features. Piliin ang Laging naka-on o Laging naka-off, may dahilan at huling araw kung gusto mo."],
     ["Makikita ko ba ang customers ng tindahan?", "Bilang lang, at isang customer sa bawat paghanap gamit ang eksaktong numero at dahilan. Nase-save sa admin log ang bawat paghanap."],
     ["Paano i-pause ang tindahan?", "Buksan ang tindahan, pindutin ang I-pause at ilagay ang dahilan. Hindi makakapagdagdag ng stamps ang staff hanggang i-resume mo. Mananatili sa customers ang mga card nila."],
   ],

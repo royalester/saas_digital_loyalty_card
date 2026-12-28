@@ -113,7 +113,7 @@ test("owner sets up a shop, a customer joins and claims a reward", async ({ brow
     const cut = await print.locator(".scr").evaluate((el) => [el, ...el.querySelectorAll(".sky, .pap, .bod")].filter((e) => e.scrollHeight > e.clientHeight + 10 || e.getBoundingClientRect().bottom > 796).map((e) => `${e.className} ${e.scrollHeight}/${e.clientHeight}`));
     expect(cut, slug).toEqual([]);
     const png = PNG.sync.read(await print.locator(".qr").screenshot());
-    expect(jsQR(new Uint8ClampedArray(png.data), png.width, png.height)?.data).toBe(`http://localhost:3100/s/${slug}`);
+    expect(jsQR(new Uint8ClampedArray(png.data), png.width, png.height)?.data).toBe(`http://localhost:${process.env.E2E_PORT ?? "3100"}/s/${slug}`);
     const pdf = await print.pdf({ preferCSSPageSize: true, printBackground: true, path: `test-results/poster-${slug}.pdf` });
     expect(pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g), slug).toHaveLength(1);
     expect(await print.evaluate(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0)), name).toBe(true);

@@ -93,7 +93,7 @@ export async function shopDetail(tenantId: string, now = new Date()) {
       .where(and(eq(staff.tenantId, shop.id), eq(staff.active, true))).orderBy(staff.name),
     devices: await db.select({ id: staffDevices.id, name: staffDevices.name, pairedAt: staffDevices.pairedAt }).from(staffDevices)
       .where(and(eq(staffDevices.tenantId, shop.id), isNull(staffDevices.revokedAt), isNotNull(staffDevices.pairedAt))).orderBy(staffDevices.name),
-    payments: await db.select({ id: paymentSubmissions.id, planId: paymentSubmissions.planId, months: paymentSubmissions.months, amountCentavos: paymentSubmissions.amountCentavos, reference: paymentSubmissions.reference, status: paymentSubmissions.status, createdAt: paymentSubmissions.createdAt })
+    payments: await db.select({ id: paymentSubmissions.id, planId: paymentSubmissions.planId, kind: paymentSubmissions.kind, items: paymentSubmissions.items, months: paymentSubmissions.months, amountCentavos: paymentSubmissions.amountCentavos, reference: paymentSubmissions.reference, status: paymentSubmissions.status, createdAt: paymentSubmissions.createdAt })
       .from(paymentSubmissions).where(eq(paymentSubmissions.tenantId, shop.id)).orderBy(desc(paymentSubmissions.createdAt)).limit(10),
     log: await db.select().from(adminLog).where(eq(adminLog.tenantId, shop.id)).orderBy(desc(adminLog.createdAt)).limit(20),
     plans: await db.select().from(plans).orderBy(plans.sort),
@@ -185,10 +185,10 @@ export async function lookupCustomer(a: Admin, tenantId: string, rawPhone: strin
 export async function listPayments(status: "pending" | "approved" | "rejected", limit = 50) {
   const db = await systemDb();
   return db.select({
-    id: paymentSubmissions.id, tenantId: paymentSubmissions.tenantId, shop: tenants.name, planId: paymentSubmissions.planId, months: paymentSubmissions.months,
+    id: paymentSubmissions.id, tenantId: paymentSubmissions.tenantId, shop: tenants.name, planId: paymentSubmissions.planId, plan: plans.name, kind: paymentSubmissions.kind, items: paymentSubmissions.items, shownCentavos: paymentSubmissions.shownCentavos, months: paymentSubmissions.months,
     amountCentavos: paymentSubmissions.amountCentavos, method: paymentSubmissions.method, reference: paymentSubmissions.reference, note: paymentSubmissions.note,
     createdAt: paymentSubmissions.createdAt, reviewedAt: paymentSubmissions.reviewedAt, periodEndsAt: paymentSubmissions.periodEndsAt,
-  }).from(paymentSubmissions).innerJoin(tenants, eq(tenants.id, paymentSubmissions.tenantId)).where(eq(paymentSubmissions.status, status))
+  }).from(paymentSubmissions).innerJoin(tenants, eq(tenants.id, paymentSubmissions.tenantId)).innerJoin(plans, eq(plans.id, paymentSubmissions.planId)).where(eq(paymentSubmissions.status, status))
     .orderBy(status === "pending" ? paymentSubmissions.createdAt : desc(paymentSubmissions.reviewedAt)).limit(limit);
 }
 
@@ -254,7 +254,7 @@ export async function searchShops(raw: string) {
 }
 
 const LOG_GROUPS = {
-  payments: ["payment.approved", "payment.rejected"], plans: ["plan.set"], shops: ["shop.suspended", "shop.resumed"],
+  payments: ["payment.approved", "payment.rejected"], plans: ["plan.set", "plan.created", "plan.changed", "plan.retired", "plan.restored"], features: ["feature.changed", "feature.override", "feature.override_removed"], shops: ["shop.suspended", "shop.resumed"],
   support: ["staff.unlocked", "device.disconnected", "owner.disabled", "owner.enabled"], customers: ["customer.lookup"], settings: ["settings.payment"],
 } as const;
 export type LogGroup = keyof typeof LOG_GROUPS;

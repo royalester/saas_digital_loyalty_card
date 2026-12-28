@@ -17,6 +17,8 @@ import { limit } from "@/lib/rate-limit";
 import * as billing from "@/modules/billing/service";
 import * as media from "@/modules/media/service";
 import * as owners from "@/modules/owners/service";
+import { FEATURES } from "@/config/features";
+import { saveInterest } from "@/modules/features/service";
 import { addStaff, createPairing, revokeDevice } from "@/modules/staff/service";
 
 export type FormState = Result<string> | null;
@@ -74,8 +76,16 @@ export async function sendPayment(_: FormState, f: FormData): Promise<FormState>
   return save((m) => m.paymentSent, async (o) => {
     await limit("payment", o.tenantId, 10, 3600);
     const proof = f.get("proof");
-    await billing.submitPayment(o, Object.fromEntries(f), proof instanceof File ? new Uint8Array(await proof.arrayBuffer()) : new Uint8Array());
+    await billing.submitPayment(o, { ...Object.fromEntries(f), addons: f.getAll("addons") }, proof instanceof File ? new Uint8Array(await proof.arrayBuffer()) : new Uint8Array());
   });
+}
+
+export async function interested(key: string): Promise<Result<string>> {
+  const o = await requireOwner();
+  const t = await getT();
+  const r = await run(async () => { await saveInterest(o, z.enum(FEATURES).parse(key)); return t.features.owner.thanks; });
+  if (r.ok) revalidatePath("/dashboard", "layout");
+  return r;
 }
 
 /** The search at the top of every owner page. Owners see full numbers: they are the shop's own records. */

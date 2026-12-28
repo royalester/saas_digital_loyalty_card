@@ -1,3 +1,7 @@
+import { Locked } from "@/components/features/locked";
+import { isHidden, isOn } from "@/config/features";
+import { shopAccess } from "@/modules/billing/entitlements";
+import { baseTheme, currentLook } from "@/themes/ids";
 import { eq } from "drizzle-orm";
 import { tenants } from "@/db/schema";
 import { withTenant } from "@/db/with-tenant";
@@ -10,10 +14,12 @@ import { DesignForm } from "./design-form";
 
 export default async function Design() {
   const { tenantId } = await requireOwner();
-  const view = await withTenant(tenantId, async (tx) => {
+  const { view, access, only, kept } = await withTenant(tenantId, async (tx) => {
     const [shop] = await tx.select().from(tenants).where(eq(tenants.id, tenantId));
-    return sampleView(shop!, (await getActiveProgram(tx, tenantId)).config, await listRewards(tx, tenantId));
+    const access = (await shopAccess(tx, tenantId)).designs, base = baseTheme(shop!.shopType);
+    const view = sampleView(currentLook(shop!, isOn(access)), (await getActiveProgram(tx, tenantId)).config, await listRewards(tx, tenantId));
+    return { view, access, only: isOn(access) ? undefined : base, kept: shop!.themeId !== base || !!shop!.themeOptions.photoUrl };
   });
   const g = (await getT()).owner.design;
-  return <div className="grid gap-7"><PageHead title={g.title} text={g.text} /><DesignForm view={view} /></div>;
+  return <div className="grid gap-7"><PageHead title={g.title} text={g.text} /><DesignForm view={view} only={only} locked={isOn(access) || isHidden(access) ? null : <Locked tenantId={tenantId} feature="designs" kept={kept} />} key={only ?? "all"} /></div>;
 }

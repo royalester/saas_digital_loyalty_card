@@ -252,7 +252,8 @@ const terms: LegalDoc = {
       id: "plans", title: "Plans and payment", body: [
         { list: [
           `New shops get a ${TRIAL_DAYS}-day free trial of the Pro plan. No payment details needed.`,
-          "Prices and limits are shown on the Plan page. We'll tell you before a price changes; the new price applies from your next payment.",
+          "The Plan page shows each plan's price, limits and features, and any add-ons. Add-ons go on top of a paid plan and end with it. If your plan stops including a feature, what you set up is kept but not used until you have the feature again.",
+          "We'll tell you before a price changes; the new price applies from your next payment.",
           "Pay by GCash or bank transfer and upload the receipt. Your plan is extended once we check the payment. Payments aren't refundable, except where the law requires.",
           `When a paid plan ends, it keeps working for ${GRACE_DAYS} more days. Then the shop moves to the Free plan, and existing cards keep working.`,
           "Over the plan's customer limit, new customers can't join until the shop upgrades.",

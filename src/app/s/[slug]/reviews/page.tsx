@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { LegalLinks } from "@/components/legal/legal-links";
 import { ReviewList, ReviewSummary } from "@/components/reviews/review-list";
 import { Icon } from "@/components/ui/icon";
@@ -22,6 +22,7 @@ export default async function ShopReviews({ params, searchParams }: Props) {
   if (!shop) notFound();
   const page = Math.min(500, Math.max(0, Number.parseInt(raw ?? "0", 10) || 0));
   const [t, month, data] = await Promise.all([getT(), monthYear(), publicReviews(shop.id, page)]);
+  if (!data.open) redirect(`/s/${shop.slug}`);
   const r = t.reviews;
   return (
     <main className="mx-auto grid max-w-2xl gap-7 p-5 pb-16">
