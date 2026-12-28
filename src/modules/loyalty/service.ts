@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, isNull } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Tx } from "@/db/client";
 import { balances, ledgerEntries, memberships, rewards } from "@/db/schema";
@@ -6,8 +6,8 @@ import { withTenant } from "@/db/with-tenant";
 import { AppError } from "@/lib/errors";
 import { audit } from "@/modules/audit/service";
 import { assertCanStamp, hasFeature } from "@/modules/billing/entitlements";
-import { computeEarn, pickTier, unitsToExpire, type EarnEvent } from "@/modules/programs/engine";
-import { getActiveProgram, listTiers } from "@/modules/programs/queries";
+import { claimedNow, computeEarn, pickTier, rewardStates, unitsToExpire, type EarnEvent } from "@/modules/programs/engine";
+import { getActiveProgram, listRewards, listTiers } from "@/modules/programs/queries";
 import { unitName } from "@/modules/programs/schema";
 import { requireManager, requireStaff, type Actor } from "@/modules/staff/service";
 
@@ -36,12 +36,21 @@ async function post(tx: Tx, before: number, values: typeof ledgerEntries.$inferI
   await tx.update(balances).set({ units: balance }).where(eq(balances.membershipId, values.membershipId));
   return { entry: entry!, balance, repeated: false };
 }
+/** Works out this round's rewards from the history, so an undo or an expiry can never leave them wrong. */
+async function refreshClaims(tx: Tx, tenantId: string, membershipId: string) {
+  const entries = await tx.select().from(ledgerEntries).where(and(eq(ledgerEntries.tenantId, tenantId), eq(ledgerEntries.membershipId, membershipId)));
+  const claimed = claimedNow(entries);
+  await tx.update(balances).set({ claimed }).where(eq(balances.membershipId, membershipId));
+  return claimed;
+}
 async function expireDue(tx: Tx, tenantId: string, membershipId: string, balance: number, now: Date) {
   const entries = await tx.select({ id: ledgerEntries.id, kind: ledgerEntries.kind, units: ledgerEntries.units, reversesId: ledgerEntries.reversesId, expiresAt: ledgerEntries.expiresAt })
     .from(ledgerEntries).where(and(eq(ledgerEntries.tenantId, tenantId), eq(ledgerEntries.membershipId, membershipId)));
   const due = Math.min(balance, unitsToExpire(entries, now));
   if (!due) return balance;
-  return (await post(tx, balance, { tenantId, membershipId, kind: "expire", units: -due, createdAt: now, idempotencyKey: `expire:${crypto.randomUUID()}` })).balance;
+  const left = (await post(tx, balance, { tenantId, membershipId, kind: "expire", units: -due, createdAt: now, idempotencyKey: `expire:${crypto.randomUUID()}` })).balance;
+  await refreshClaims(tx, tenantId, membershipId);
+  return left;
 }
 
 /** Current tier from visits in each tier's rolling window. Reversed visits do not count. */
@@ -94,6 +103,11 @@ export function earn(actor: Actor, input: Base & EarnEvent & { approvedById?: st
   });
 }
 
+/** Whether this shop gives rewards along the way: its own setting, and only while the feature is on for it. */
+export async function rewardsAlong(tx: Tx, tenantId: string, now = new Date()) {
+  return (await getActiveProgram(tx, tenantId)).config.along && (await hasFeature(tx, tenantId, "along", now));
+}
+
 export function redeem(actor: Actor, input: Base & { rewardId: string }, now = new Date()): Promise<ActionResult> {
   const { tenantId } = actor;
   return withTenant(tenantId, async (tx) => {
@@ -105,10 +119,19 @@ export function redeem(actor: Actor, input: Base & { rewardId: string }, now = n
     if (!reward) throw new AppError("reward_missing", "This reward is no longer available.");
     const before = await expireDue(tx, tenantId, input.membershipId, b.units, now);
     if (before < reward.cost) throw new AppError("not_enough", `This reward needs ${reward.cost}. The card has ${before}.`);
-    return post(tx, before, {
-      tenantId, membershipId: input.membershipId, kind: "redeem", units: -reward.cost, rewardId: reward.id,
+    const along = await rewardsAlong(tx, tenantId, now);
+    const all = rewardStates(await listRewards(tx, tenantId), before, along, await refreshClaims(tx, tenantId, input.membershipId));
+    const mine = all.find((r) => r.id === reward.id)!;
+    if (mine.state === "claimed") throw new AppError("already_claimed", "This reward was already given on this card. It comes back when the card starts again.");
+    // The last reward starts the card again, so an earlier one still waiting would be lost.
+    const waiting = along && mine.spends ? all.find((r) => r.id !== mine.id && r.state === "ready") : undefined;
+    if (waiting) throw new AppError("earlier_first", `Give ${waiting.name} first. This reward starts the card again.`);
+    const done = await post(tx, before, {
+      tenantId, membershipId: input.membershipId, kind: "redeem", units: mine.spends ? -mine.spends : 0, rewardId: reward.id,
       staffId: actor.staffId, deviceId: actor.deviceId, branchId: who.branchId, idempotencyKey: input.idempotencyKey, createdAt: now,
     });
+    await refreshClaims(tx, tenantId, input.membershipId);
+    return done;
   });
 }
 
@@ -146,10 +169,19 @@ async function undoEntry(tx: Tx, tenantId: string, input: Input, by: { staffId: 
   if (await tx.$count(ledgerEntries, eq(ledgerEntries.reversesId, target.id))) throw new AppError("already_reversed", "This was already undone.");
   if (target.kind === "earn" && target.expiresAt && target.expiresAt <= now) throw new AppError("cannot_reverse", "These have already expired.");
   if (b.units - target.units < 0) throw new AppError("already_spent", "The customer has already used these on a reward. Undo the reward first.");
+  if (b.claimed.length && target.units) {
+    // Rewards given along the way used no stamps, so taking away what earned them needs its own check.
+    const given = await tx.select({ cost: rewards.cost }).from(rewards).where(and(eq(rewards.tenantId, tenantId), inArray(rewards.id, b.claimed)));
+    const highest = Math.max(0, ...given.map((r) => r.cost));
+    if (target.kind === "earn" && b.units >= highest && b.units - target.units < highest) throw new AppError("already_spent", "The customer has already used these on a reward. Undo the reward first.");
+    // Undoing the reward that ended a round would mix that round's rewards with this one's.
+    if (target.kind === "redeem") throw new AppError("newer_first", "Undo the newer reward first.");
+  }
   const done = await post(tx, b.units, {
-    tenantId, membershipId: input.membershipId, kind: "reverse", units: -target.units, reversesId: target.id, reason: input.reason,
+    tenantId, membershipId: input.membershipId, kind: "reverse", units: target.units ? -target.units : 0, reversesId: target.id, reason: input.reason,
     ...by, idempotencyKey: input.idempotencyKey, createdAt: now,
   });
+  await refreshClaims(tx, tenantId, input.membershipId);
   if (target.kind === "earn") {
     // Undoing a mistake must not leave the "too soon" timer running.
     const [last] = await tx.select({ at: ledgerEntries.createdAt }).from(ledgerEntries).leftJoin(undo, eq(undo.reversesId, ledgerEntries.id))

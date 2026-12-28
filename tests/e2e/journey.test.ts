@@ -46,7 +46,7 @@ for (const c of [
     await expect(customer.getByTestId("balance-live")).toContainText(`${c.after} `, { timeout: 15_000 });
     await customer.waitForTimeout(1200);
     await shot(customer, `${c.shop}-card`);
-    expect(await customer.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await customer.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(customer.viewportSize()!.width);
 
     // The code a camera would see decodes to a valid card code.
     const png = PNG.sync.read(await customer.locator(".qr").screenshot());

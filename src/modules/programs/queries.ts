@@ -16,6 +16,6 @@ export async function getActiveProgram(tx: Tx, tenantId: string) {
   return { ...row, config: programConfig.parse(row.config) };
 }
 export const listRewards = (tx: Tx, tenantId: string) =>
-  tx.select().from(rewards).where(and(eq(rewards.tenantId, tenantId), eq(rewards.active, true))).orderBy(asc(rewards.cost));
+  tx.select().from(rewards).where(and(eq(rewards.tenantId, tenantId), eq(rewards.active, true))).orderBy(asc(rewards.cost), asc(rewards.id));
 export const listTiers = (tx: Tx, tenantId: string) =>
   tx.select().from(tiers).where(eq(tiers.tenantId, tenantId)).orderBy(asc(tiers.minVisits));

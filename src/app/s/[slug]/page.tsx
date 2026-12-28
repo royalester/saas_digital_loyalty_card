@@ -13,6 +13,8 @@ import { getActiveProgram } from "@/modules/programs/queries";
 import { publicReviews } from "@/modules/reviews/service";
 import { findShop, findShopLook } from "@/modules/tenants/service";
 import { getTheme } from "@/themes/registry";
+import { ShopDetails } from "@/components/shop/shop-details";
+import { publicInfo } from "@/modules/tenants/info";
 import { ruleText, toShopView } from "@/themes/view";
 import { JoinForm } from "./join-form";
 
@@ -29,7 +31,7 @@ export default async function JoinPage({ params }: Props) {
     const [mine] = await withWallet(wallet, (tx) => tx.select({ id: memberships.id }).from(memberships).where(and(eq(memberships.tenantId, shop.id), eq(memberships.walletId, wallet))));
     if (mine) redirect(`/wallet/${mine.id}`);
   }
-  const [{ config }, reviews, t, month] = await Promise.all([withTenant(shop.id, (tx) => getActiveProgram(tx, shop.id)), publicReviews(shop.id, 0, 3), getT(), monthYear()]);
+  const [{ config }, reviews, t, month, info] = await Promise.all([withTenant(shop.id, (tx) => getActiveProgram(tx, shop.id)), publicReviews(shop.id, 0, 3), getT(), monthYear(), publicInfo(shop.id)]);
   const r = t.reviews;
   const theme = getTheme(shop.themeId);
   const view = toShopView(shop);
@@ -37,6 +39,7 @@ export default async function JoinPage({ params }: Props) {
   return (
     <Themed themeId={shop.themeId} accent={view.accent} top={<div className="app flex justify-end border-b-2 border-[#15171c] px-2"><LangSwitch /></div>}
       below={<div className="app grid gap-6 px-4 pb-10 pt-6">
+        {info && <ShopDetails info={info} t={t.shop} />}
         {reviews.total > 0 && (
           // Strangers deciding whether to join see what regulars think first.
           <section aria-labelledby="reviews" className="grid gap-3" data-testid="join-reviews">

@@ -8,6 +8,9 @@ export const features = {
     reviews: { name: "Customer reviews", text: "Customers rate their visit, and you choose which reviews show on your join page." },
     levels: { name: "Customer levels", text: "Reward regulars with levels such as Silver and Gold that earn more each visit." },
     export: { name: "Customer list download", text: "Download your customer list as a spreadsheet." },
+    along: { name: "Rewards along the way", text: "Give a reward at the 5th stamp and another at the 10th, on the same card." },
+    reminders: { name: "Customer reminders", text: "See who hasn't visited in 2 weeks, or any number of days you choose, and text them a ready message." },
+    details: { name: "Shop details", text: "Show your price list, services, opening hours and contacts to customers." },
   },
   core: ["Digital stamp card, rewards and QR poster", "Your logo and colour"],
   owner: {

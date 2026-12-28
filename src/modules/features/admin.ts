@@ -3,7 +3,7 @@ import { and, count, countDistinct, eq, gte, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 import { decideAccess, FEATURES, FIXED_PLANS, isOn, type FeatureCopy, type FeatureKey } from "@/config/features";
 import { systemDb, type Tx } from "@/db/client";
-import { auditLogs, featureInterest, features, memberships, planFeatures, plans, reviews, staff, subscriptionAddons, subscriptions, tenantFeatures, tenants, tiers } from "@/db/schema";
+import { auditLogs, balances, featureInterest, features, memberships, planFeatures, plans, programs, programVersions, reviews, staff, subscriptionAddons, subscriptions, tenantFeatures, tenants, tiers } from "@/db/schema";
 import { AppError } from "@/lib/errors";
 import type { Admin } from "@/lib/admin-session";
 import { toCentavos } from "@/lib/numbers";
@@ -11,6 +11,7 @@ import { addonLive, overrideLive, planInForce } from "@/modules/billing/entitlem
 import { adminLogEntry as log } from "@/modules/billing/service";
 import { liveMember } from "@/modules/customers/live";
 import { slugify } from "@/modules/tenants/service";
+import { hasInfo } from "@/config/shop-info";
 import { baseTheme } from "@/themes/ids";
 
 type Conn = Awaited<ReturnType<typeof systemDb>> | Tx;
@@ -54,12 +55,18 @@ const accessIn = (s: Shops[number], key: FeatureKey, r: Rules) => decideAccess({
 async function usage(db: Conn, now: Date): Promise<Record<FeatureKey, Set<string>>> {
   const month = new Date(now.getTime() - 30 * DAY);
   const ids = (rows: { id: string }[]) => new Set(rows.map((r) => r.id));
-  const looks = await db.select({ id: tenants.id, shopType: tenants.shopType, themeId: tenants.themeId, options: tenants.themeOptions }).from(tenants);
+  const looks = await db.select({ id: tenants.id, shopType: tenants.shopType, themeId: tenants.themeId, options: tenants.themeOptions, info: tenants.info }).from(tenants);
+  // The highest version of each shop's program is the one in force.
+  const rules = new Map((await db.select({ id: programs.tenantId, config: programVersions.config }).from(programs).innerJoin(programVersions, eq(programVersions.programId, programs.id))
+    .where(eq(programs.active, true)).orderBy(programVersions.version)).map((r) => [r.id, r.config as { along?: boolean }]));
   return {
     designs: ids(looks.filter((s) => s.themeId !== baseTheme(s.shopType) || s.options.photoUrl)),
     reviews: ids(await db.selectDistinct({ id: reviews.tenantId }).from(reviews).where(gte(reviews.updatedAt, month))),
     levels: ids(await db.selectDistinct({ id: tiers.tenantId }).from(tiers)),
     export: ids(await db.selectDistinct({ id: auditLogs.tenantId }).from(auditLogs).where(and(eq(auditLogs.action, "customers.exported"), gte(auditLogs.createdAt, month)))),
+    along: new Set([...rules].filter(([, c]) => c.along).map(([id]) => id)),
+    reminders: ids(await db.selectDistinct({ id: balances.tenantId }).from(balances).where(gte(balances.remindedAt, month))),
+    details: ids(looks.filter((s) => hasInfo(s.info))),
   };
 }
 

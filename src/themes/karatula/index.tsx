@@ -19,15 +19,15 @@ export const karatula: Theme = {
   </>),
   Card: ({ view, qr, added }) => {
     const { goal, balance } = view;
-    const cost = goal?.cost ?? 10;
-    const free = balance >= cost;
+    const cost = view.size || 10;
+    const free = view.along ? view.ready.length > 0 : balance >= cost;
     return (<>
       <Sign name={view.shop.name} logo={view.shop.logoUrl} /><div className="pin" />
       <div className="sky">
         {view.kind === "stamps" && cost <= MAX_MARKS ? (
           <div className="cups" style={{ gridTemplateColumns: `repeat(${cost % 4 === 0 && cost <= 8 ? 4 : 5},1fr)` }}>
             {Array.from({ length: cost }, (_, i) => (
-              <Mark key={i} emblem={view.shop.emblem} n={i + 1} earned={i < balance} last={i === cost - 1} painting={i < balance && i >= balance - added} />
+              <Mark key={i} emblem={view.shop.emblem} n={i + 1} earned={i < balance} last={i === cost - 1 || (view.along && view.milestones.includes(i + 1))} painting={i < balance && i >= balance - added} />
             ))}
           </div>
         ) : (
@@ -36,14 +36,14 @@ export const karatula: Theme = {
         )}
       </div>
       <div className="pin" />
-      <div className="yel"><p className="big">{free ? "Libre na, suki!" : <>{cost - balance} na lang,<br />libre na!</>}</p></div>
+      <div className="yel"><p className="big">{free ? "Libre na, suki!" : <>{Math.max(0, (goal?.cost ?? cost) - balance)} na lang,<br />libre na!</>}</p></div>
       <div className="foot"><div className="qr">{qr}</div><div><b>Ipakita sa staff</b>{view.customer}<br />{balance}{view.kind === "stamps" ? ` sa ${cost} stamps` : " points"}</div></div>
     </>);
   },
   Reward: ({ view, reward }) => (<>
     <div className="yel head"><p className="big">{reward.name}</p></div><div className="pin" />
     <div className="sky"><BigEmblem emblem={view.shop.emblem} /></div><div className="pin" />
-    <div className="acc"><p className="big">{reward.details || "Libre para sa suki"}</p><p>Ipakita ang card sa staff.<br />{reward.cost} {view.kind} ang gagamitin.</p></div>
+    <div className="acc"><p className="big">{reward.details || "Libre para sa suki"}</p><p>Ipakita ang card sa staff.<br />{reward.spends ? `${reward.spends} ${view.kind} ang gagamitin.` : `Hindi mababawasan ang ${view.kind} mo.`}</p></div>
   </>),
   // On paper the QR code needs the room, so the logo moves from the sign to the bottom strip.
   Poster: ({ shop, offer, qr }) => (<>

@@ -12,7 +12,7 @@ test("admin controls features and prices, and an owner buys an add-on", async ({
     return p;
   };
   const tidy = async (p: Page, name: string) => {
-    expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), name).toBeLessThanOrEqual(0);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth), name).toBeLessThanOrEqual(p.viewportSize()!.width);
     const { violations } = await new AxeBuilder({ page: p }).analyze();
     expect(violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${v.id} ${v.nodes[0]?.html}`), name).toEqual([]);
     await p.screenshot({ path: `test-results/features-${name}.png`, fullPage: true });

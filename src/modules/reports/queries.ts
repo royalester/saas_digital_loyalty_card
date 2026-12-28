@@ -1,26 +1,46 @@
 import { and, asc, count, desc, eq, gte, ilike, isNull, lt, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { balances, consents, ledgerEntries, memberships, rewards, staff } from "@/db/schema";
+import { balances, consents, ledgerEntries, memberships, rewards, staff, tenants } from "@/db/schema";
 import type { Tx } from "@/db/client";
 import { withTenant } from "@/db/with-tenant";
 import { AppError } from "@/lib/errors";
 import { localPhone } from "@/lib/phone";
 import { audit } from "@/modules/audit/service";
 import { getCard } from "@/modules/loyalty/queries";
+import { reminderOf } from "@/config/reminders";
+import { rewardsAlong } from "@/modules/loyalty/service";
 import { liveMember } from "@/modules/customers/live";
 import { getActiveProgram } from "@/modules/programs/queries";
-import { assertFeature, getEntitlements } from "@/modules/billing/entitlements";
+import { assertFeature, getEntitlements, hasFeature } from "@/modules/billing/entitlements";
 
 const ago = (days: number) => new Date(Date.now() - days * 86_400_000);
 /** Midnight in Manila, which is always UTC+8. */
 export const manilaToday = (now = Date.now()) => new Date(Math.floor((now + 8 * 3_600_000) / 86_400_000) * 86_400_000 - 8 * 3_600_000);
 const undo = alias(ledgerEntries, "undo");
 
+/** Quiet for this long and not reminded since their last visit. */
+const quietSince = (days: number) => and(liveMember(), lt(balances.lastEarnedAt, ago(days)), or(isNull(balances.remindedAt), lt(balances.remindedAt, balances.lastEarnedAt)));
+const agreed = and(eq(consents.tenantId, memberships.tenantId), eq(consents.membershipId, memberships.id), eq(consents.kind, "marketing"), isNull(consents.withdrawnAt));
+/** Who to remind now, longest away first. `noOffers` counts the ones who can't be texted because they didn't agree. */
+export async function dueReminders(tx: Tx, tenantId: string) {
+  const [shop] = await tx.select({ reminder: tenants.reminder }).from(tenants).where(eq(tenants.id, tenantId));
+  const settings = reminderOf(shop!.reminder);
+  if (!settings.on || !(await hasFeature(tx, tenantId, "reminders"))) return { settings, total: 0, noOffers: 0, rows: [] };
+  const due = and(eq(memberships.tenantId, tenantId), quietSince(settings.days));
+  const [n] = await tx.select({ total: sql<number>`(count(*) filter (where ${consents.id} is not null))::int`, noOffers: sql<number>`(count(*) filter (where ${consents.id} is null))::int` })
+    .from(memberships).innerJoin(balances, eq(balances.membershipId, memberships.id)).leftJoin(consents, agreed).where(due);
+  const rows = await tx.select({ id: memberships.id, name: memberships.name, phone: memberships.phone, last: balances.lastEarnedAt })
+    .from(memberships).innerJoin(balances, eq(balances.membershipId, memberships.id)).innerJoin(consents, agreed).where(due)
+    .orderBy(asc(balances.lastEarnedAt), asc(memberships.id)).limit(PAGE);
+  return { settings, ...n!, rows };
+}
+
 export const overview = (tenantId: string) => withTenant(tenantId, async (tx) => {
   const entry = (kind: "earn" | "redeem", since: Date) => and(eq(ledgerEntries.tenantId, tenantId), eq(ledgerEntries.kind, kind), gte(ledgerEntries.createdAt, since), isNull(undo.id));
   const total = async (kind: "earn" | "redeem", since: Date) => (await tx.select({ n: count() }).from(ledgerEntries).leftJoin(undo, eq(undo.reversesId, ledgerEntries.id)).where(entry(kind, since)))[0]!.n;
   const perMember = tx.select({ id: ledgerEntries.membershipId, n: count().as("n") }).from(ledgerEntries).leftJoin(undo, eq(undo.reversesId, ledgerEntries.id)).where(entry("earn", ago(30))).groupBy(ledgerEntries.membershipId).as("m");
   const [visitors] = await tx.select({ all: count(), repeat: sql<number>`(count(*) filter (where ${perMember.n} > 1))::int` }).from(perMember);
+  const reminders = await dueReminders(tx, tenantId);
   return {
     members: await tx.$count(memberships, and(eq(memberships.tenantId, tenantId), liveMember())),
     today: await total("earn", manilaToday()),
@@ -29,6 +49,7 @@ export const overview = (tenantId: string) => withTenant(tenantId, async (tx) =>
     visitors: visitors!.all,
     repeat: visitors!.repeat,
     lapsed: await tx.$count(balances, and(eq(balances.tenantId, tenantId), lt(balances.lastEarnedAt, ago(30)))),
+    due: reminders.total, dueDays: reminders.settings.days,
     plan: await getEntitlements(tx, tenantId),
     recent: await tx.select({ id: ledgerEntries.id, kind: ledgerEntries.kind, units: ledgerEntries.units, at: ledgerEntries.createdAt, reason: ledgerEntries.reason, customer: memberships.name, staff: staff.name, reward: rewards.name })
       .from(ledgerEntries).innerJoin(memberships, eq(memberships.id, ledgerEntries.membershipId)).leftJoin(staff, eq(staff.id, ledgerEntries.staffId)).leftJoin(rewards, eq(rewards.id, ledgerEntries.rewardId))
@@ -57,7 +78,7 @@ export const PAGE = 50;
 export const SORTS = ["new", "visits", "last"] as const;
 export type CustomerFilter = { search?: string; inactiveDays?: number; ready?: boolean; sort?: (typeof SORTS)[number]; page?: number };
 const visitCount = sql<number>`(select count(*)::int from ${ledgerEntries} e where e.tenant_id = ${memberships.tenantId} and e.membership_id = ${memberships.id} and e.kind = 'earn')`;
-function customerQuery(tx: Tx, tenantId: string, f: CustomerFilter) {
+function customerQuery(tx: Tx, tenantId: string, f: CustomerFilter, along: boolean) {
   const q = f.search?.trim();
   const match = q ? customerMatch(q) : undefined;
   const where = and(
@@ -65,7 +86,9 @@ function customerQuery(tx: Tx, tenantId: string, f: CustomerFilter) {
     liveMember(),
     q ? (match ?? sql`false`) : undefined,
     f.inactiveDays ? lt(balances.lastEarnedAt, ago(f.inactiveDays)) : undefined,
-    f.ready ? sql`${balances.units} >= (select min(${rewards.cost}) from ${rewards} where ${rewards.tenantId} = ${tenantId} and ${rewards.active})` : undefined,
+    // Along the way, a reward already given this round isn't ready again. The last one always is once it's reached.
+    f.ready ? sql`exists (select 1 from ${rewards} where ${rewards.tenantId} = ${tenantId} and ${rewards.active} and ${rewards.cost} <= ${balances.units}${along
+      ? sql` and (not ${balances.claimed} @> to_jsonb(${rewards.id}::text) or ${rewards.cost} = (select max(x.cost) from rewards x where x.tenant_id = ${tenantId} and x.active))` : sql``})` : undefined,
   );
   const order = f.sort === "visits" ? [desc(visitCount)] : f.sort === "last" ? [sql`${balances.lastEarnedAt} desc nulls last`] : f.inactiveDays ? [asc(balances.lastEarnedAt)] : [desc(memberships.createdAt)];
   return tx.select({ id: memberships.id, name: memberships.name, phone: memberships.phone, joined: memberships.createdAt, units: balances.units, last: balances.lastEarnedAt, visits: visitCount, canText: sql<boolean>`${consents.id} is not null` })
@@ -96,7 +119,7 @@ export async function staffToday(tx: Tx, tenantId: string, staffId: string) {
   return { visits: n, recent };
 }
 export const customers = (tenantId: string, f: CustomerFilter) => withTenant(tenantId, async (tx) => {
-  const rows = await customerQuery(tx, tenantId, f).limit(PAGE + 1).offset((f.page ?? 0) * PAGE);
+  const rows = await customerQuery(tx, tenantId, f, await rewardsAlong(tx, tenantId)).limit(PAGE + 1).offset((f.page ?? 0) * PAGE);
   return { rows: rows.slice(0, PAGE), more: rows.length > PAGE };
 });
 
@@ -104,7 +127,7 @@ const isoDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }); //
 /** Every customer matching the filter, as spreadsheet rows. Logged, because it hands over personal data. */
 export const exportCustomers = (tenantId: string, f: CustomerFilter, actor: string) => withTenant(tenantId, async (tx) => {
   await assertFeature(tx, tenantId, "export");
-  const [rows, program] = await Promise.all([customerQuery(tx, tenantId, f), getActiveProgram(tx, tenantId)]);
+  const [rows, program] = await Promise.all([customerQuery(tx, tenantId, f, await rewardsAlong(tx, tenantId)), getActiveProgram(tx, tenantId)]);
   await audit(tx, tenantId, actor, "customers.exported", { count: rows.length, search: f.search ?? null, inactiveDays: f.inactiveDays ?? null });
   return [
     ["Name", "Mobile number", program.config.type === "spend_points" ? "Points" : "Stamps", "Joined", "Last visit", "Agreed to offers"],

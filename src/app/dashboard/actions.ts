@@ -19,6 +19,7 @@ import * as media from "@/modules/media/service";
 import * as owners from "@/modules/owners/service";
 import { FEATURES } from "@/config/features";
 import { saveInterest } from "@/modules/features/service";
+import { parseInfo, saveInfo } from "@/modules/tenants/info";
 import { addStaff, createPairing, revokeDevice } from "@/modules/staff/service";
 
 export type FormState = Result<string> | null;
@@ -35,6 +36,7 @@ async function save(message: Msg, work: (o: owners.Owner) => Promise<unknown>): 
 export const saveProgram = async (_: FormState, f: FormData) => save((m) => m.programSaved, async (o) => owners.updateProgram(o, owners.parseProgramForm(Object.fromEntries(f))));
 export const addReward = async (_: FormState, f: FormData) => save((m) => m.rewardAdded, (o) => owners.addReward(o, Object.fromEntries(f)));
 export const retireReward = async (rewardId: string) => save((m) => m.rewardRemoved, (o) => owners.retireReward(o, id.parse(rewardId)));
+export const editReward = async (rewardId: string, _: FormState, f: FormData) => save((m) => m.rewardSaved, (o) => owners.updateReward(o, id.parse(rewardId), Object.fromEntries(f)));
 export const addTier = async (_: FormState, f: FormData) => save((m) => m.levelAdded, async (o) => owners.addTier(o, Object.fromEntries(f)));
 export const removeTier = async (tierId: string) => save((m) => m.levelRemoved, (o) => owners.removeTier(o, id.parse(tierId)));
 export const saveDesign = async (_: FormState, f: FormData) => save((m) => m.designSaved, (o) => owners.updateDesign(o, Object.fromEntries(f)));
@@ -106,3 +108,11 @@ export const undoEntry = async (membershipId: string, entryId: string, reason: s
 export const removeCustomer = async (membershipId: string, reason: string) => save((m) => m.customerRemoved, (o) => eraseCustomer(o, id.parse(membershipId), String(reason).slice(0, 200)));
 export const customerOffers = async (membershipId: string, on: boolean) => save((m) => (on ? m.offersOn : m.offersOff), (o) => setCustomerOffers(o, id.parse(membershipId), on === true));
 export const reviewDecision = async (reviewId: string, show: boolean) => save((m) => (show ? m.reviewShown : m.reviewHidden), (o) => decideReview(o, id.parse(reviewId), show === true));
+
+export const saveDetails = async (_: FormState, f: FormData) => save((m) => m.detailsSaved, async (o) => saveInfo(o, parseInfo(f)));
+export const saveReminder = async (_: FormState, f: FormData) => save((m) => m.reminderSaved, (o) => owners.saveReminder(o, Object.fromEntries(f)));
+/** The page isn't refreshed, so the list doesn't jump while the owner works down it. */
+export async function reminded(membershipId: string): Promise<Result<null>> {
+  const o = await requireOwner();
+  return run(async () => { await owners.markReminded(o, id.parse(membershipId)); return null; });
+}

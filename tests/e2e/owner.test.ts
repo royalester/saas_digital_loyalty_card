@@ -27,8 +27,9 @@ test("owner sets up a shop, a customer joins and claims a reward", async ({ brow
   await owner.getByLabel("What do you count?").fill("cup");
   await owner.getByRole("button", { name: "Save" }).click();
   await expect(owner.getByText("Saved. New visits use these settings.")).toBeVisible();
-  await owner.getByLabel("Reward", { exact: true }).fill("Free cookie");
-  await owner.getByLabel("Cost in stamps").fill("5");
+  const add = owner.locator("form", { has: owner.getByRole("button", { name: "Add reward" }) });
+  await add.getByLabel("Reward", { exact: true }).fill("Free cookie");
+  await add.getByLabel("Cost in stamps").fill("5");
   await owner.getByRole("button", { name: "Add reward" }).click();
   await expect(owner.getByText("Reward added.")).toBeVisible();
   await owner.screenshot({ path: "test-results/owner-rewards.png", fullPage: true });

@@ -23,6 +23,8 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     { href: "/dashboard/rewards", label: n.rewards, icon: "gift", tour: "nav-rewards" },
     { href: "/dashboard/design", label: n.design, icon: "design", tour: "nav-design" },
     { href: "/dashboard/team", label: n.team, icon: "team", tour: "nav-team" },
+    ...(isHidden(access.details) ? [] : [{ href: "/dashboard/details", label: t.shop.details.nav, icon: access.details === "locked" ? "lock" : "shop", tour: "nav-details" } as const]),
+    ...(isHidden(access.reminders) ? [] : [{ href: "/dashboard/reminders", label: t.shop.reminders.nav, icon: access.reminders === "locked" ? "lock" : "bell", tour: "nav-reminders" } as const]),
     ...(isHidden(access.reviews) ? [] : [{ href: "/dashboard/reviews", label: n.reviews, icon: access.reviews === "locked" ? "lock" : "star", tour: "nav-reviews", badge: waiting ? String(waiting) : undefined } as const]),
     { href: "/dashboard/billing", label: n.plan, icon: "plan", tour: "nav-billing", badge: plan.urgent ? "!" : undefined },
     { href: "/help#owner", label: n.help, icon: "help", tour: "nav-help" },

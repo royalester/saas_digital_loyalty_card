@@ -16,8 +16,9 @@ export default async function Design() {
   const { tenantId } = await requireOwner();
   const { view, access, only, kept } = await withTenant(tenantId, async (tx) => {
     const [shop] = await tx.select().from(tenants).where(eq(tenants.id, tenantId));
-    const access = (await shopAccess(tx, tenantId)).designs, base = baseTheme(shop!.shopType);
-    const view = sampleView(currentLook(shop!, isOn(access)), (await getActiveProgram(tx, tenantId)).config, await listRewards(tx, tenantId));
+    const all = await shopAccess(tx, tenantId), access = all.designs, base = baseTheme(shop!.shopType);
+    const { config } = await getActiveProgram(tx, tenantId);
+    const view = sampleView(currentLook(shop!, isOn(access)), config, await listRewards(tx, tenantId), config.along && isOn(all.along));
     return { view, access, only: isOn(access) ? undefined : base, kept: shop!.themeId !== base || !!shop!.themeOptions.photoUrl };
   });
   const g = (await getT()).owner.design;

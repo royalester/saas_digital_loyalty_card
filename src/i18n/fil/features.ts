@@ -6,6 +6,9 @@ export const features: typeof en = {
     reviews: { name: "Reviews ng customers", text: "Nire-rate ng customers ang bisita nila, at ikaw ang pipili kung aling review ang lalabas sa join page mo." },
     levels: { name: "Levels ng customers", text: "Gantimpalaan ang mga suki ng levels gaya ng Silver at Gold na mas malaki ang naiipon kada bisita." },
     export: { name: "Pag-download ng listahan ng customers", text: "I-download ang listahan ng customers mo bilang spreadsheet." },
+    along: { name: "Rewards habang nag-iipon", text: "Magbigay ng reward sa ika-5 stamp at isa pa sa ika-10, sa iisang card." },
+    reminders: { name: "Paalala sa customers", text: "Tingnan kung sino ang 2 linggo nang hindi bumibisita, o kahit ilang araw na piliin mo, at i-text sila ng handang mensahe." },
+    details: { name: "Detalye ng tindahan", text: "Ipakita sa customers ang listahan ng presyo, serbisyo, oras at kontak mo." },
   },
   core: ["Digital stamp card, rewards at QR poster", "Logo at kulay ng tindahan mo"],
   owner: {

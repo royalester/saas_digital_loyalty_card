@@ -3,7 +3,7 @@
  * To add one: list it here, describe it in i18n (features.items), insert its row in a migration, and check it with
  * assertFeature or hasFeature wherever the feature does its work.
  */
-export const FEATURES = ["designs", "reviews", "levels", "export"] as const;
+export const FEATURES = ["designs", "reviews", "levels", "export", "along", "reminders", "details"] as const;
 export type FeatureKey = (typeof FEATURES)[number];
 export const isFeature = (v: unknown): v is FeatureKey => (FEATURES as readonly unknown[]).includes(v);
 

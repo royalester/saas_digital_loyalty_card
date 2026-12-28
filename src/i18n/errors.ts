@@ -2,6 +2,15 @@ import type { Lang } from ".";
 
 /** Filipino for the messages services send back. Keyed by the English text, so a new message falls back to English, never to nothing. */
 const fil: Record<string, string> = {
+  "This reward was already given on this card. It comes back when the card starts again.": "Naibigay na ang reward na ito sa card na ito. Babalik ito kapag nagsimula ulit ang card.",
+  "Undo the newer reward first.": "I-undo muna ang mas bagong reward.",
+  "The Facebook or website link doesn't look like a web address.": "Mukhang mali ang link ng Facebook o website.",
+  "The map link doesn't look like a web address.": "Mukhang mali ang link ng mapa.",
+  "Enter the shop's number using digits only.": "Ilagay ang numero ng tindahan gamit ang mga numero lang.",
+  "Set an opening and closing time for each open day.": "Lagyan ng oras ng bukas at sara ang bawat araw na bukas.",
+  "Enter a name for each service, or remove the empty row.": "Lagyan ng pangalan ang bawat serbisyo, o tanggalin ang blangkong row.",
+  "One of the services is too long. Shorten it and save again.": "Masyadong mahaba ang isa sa mga serbisyo. Paikliin at i-save ulit.",
+  "Keep the message under 300 characters.": "Panatilihing mas maikli sa 300 character ang mensahe.",
   "This was already undone.": "Na-undo na ito.",
   "This payment was already checked.": "Nasuri na ang bayad na ito.",
   "The customer has already used these on a reward. Undo the reward first.": "Nagamit na ito ng customer sa isang reward. I-undo muna ang reward.",
@@ -77,6 +86,8 @@ const fil: Record<string, string> = {
   "Type at least 2 letters or the last 4 digits.": "Mag-type ng kahit 2 letra o ang huling 4 na numero.",
 };
 const patterns: [RegExp, (m: RegExpExecArray) => string][] = [
+  [/^Give (.+) first\. This reward starts the card again\.$/, (m) => `Ibigay muna ang ${m[1]}. Magsisimula ulit ang card pagkatapos ng reward na ito.`],
+  [/^List up to (\d+) services\.$/, (m) => `Hanggang ${m[1]} serbisyo lang ang puwede.`],
   [/^That is not enough to earn a (stamp|point)\.$/, (m) => `Kulang pa ito para sa isang ${m[1]}.`],
   [/^This reward needs (\d+)\. The card has (\d+)\.$/, (m) => `Kailangan ng reward na ito ang ${m[1]}. ${m[2]} lang ang nasa card.`],
   [/^Your plan allows up to (\d+) staff\. Remove someone or upgrade on the Plan page\.$/, (m) => `Hanggang ${m[1]} staff ang plan mo. Magtanggal ng tao o mag-upgrade sa Plan page.`],

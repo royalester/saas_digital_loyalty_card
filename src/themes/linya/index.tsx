@@ -21,7 +21,7 @@ export const linya: Theme = {
   joinText: { title: "Get your card", name: "Name", phone: "Mobile number", submit: "Get my card", privacy: (s) => `I agree to the privacy notice of ${s}.` },
   Join: ({ shop, rule, children }) => (<><Picture shop={shop} /><div className="bod"><h2>{shop.name}</h2><p>{rule}.</p><div className="frm">{children}</div></div></>),
   Card: ({ view, qr }) => {
-    const cost = view.goal?.cost ?? 100;
+    const cost = view.size || 100;
     const ready = view.ready.at(-1);
     return (<>
       <Picture shop={view.shop} />
@@ -35,7 +35,7 @@ export const linya: Theme = {
     </>);
   },
   Reward: ({ view, reward }) => (<>
-    <div className="bod acc"><span>{view.shop.name}</span><h1>{reward.name}</h1><p>{reward.details}</p><p>Uses {reward.cost} {view.kind}. Show your card to the staff.</p><div className="line full"><i /></div></div>
+    <div className="bod acc"><span>{view.shop.name}</span><h1>{reward.name}</h1><p>{reward.details}</p><p>{reward.spends ? `Uses ${reward.spends} ${view.kind}` : `Your ${view.kind} stay on your card`}. Show your card to the staff.</p><div className="line full"><i /></div></div>
     <Picture shop={view.shop} />
   </>),
   Poster: ({ shop, offer, qr }) => (<>

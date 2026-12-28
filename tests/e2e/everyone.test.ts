@@ -139,7 +139,7 @@ test("every screen fits small phones, big screens and 200% zoom", async ({ brows
     await visitor.context().addCookies(await seed.context().cookies());
     const pages: [Page, string[]][] = [
       [visitor, ["/", "/help", "/privacy", "/privacy?shop=salon-amihan", "/terms", "/s/salon-amihan", "/s/salon-amihan/reviews", "/wallet", card, "/nope"]],
-      [watch(await owner(browser, size), errors), ["/dashboard", "/dashboard/customers", "/dashboard/rewards", "/dashboard/design", "/dashboard/team", "/dashboard/reviews", "/dashboard/billing"]],
+      [watch(await owner(browser, size), errors), ["/dashboard", "/dashboard/customers", "/dashboard/rewards", "/dashboard/design", "/dashboard/team", "/dashboard/reviews", "/dashboard/details", "/dashboard/reminders", "/dashboard/billing"]],
       [watch(await boss(browser, size), errors), ["/admin", "/admin/shops", "/admin/payments", "/admin/log", "/admin/settings", "/admin/settings?tab=plans", "/admin/settings?tab=payments"]],
     ];
     for (const [p, paths] of pages) {
@@ -198,7 +198,7 @@ test("Filipino everywhere, with nothing left blank", async ({ browser }) => {
     }
   };
   await check(await fil(await newPage(browser)), ["/", "/help", "/privacy", "/terms", "/s/salon-amihan", "/s/salon-amihan/reviews", "/wallet", "/nope"]);
-  await check(await fil(await owner(browser)), ["/dashboard", "/dashboard/customers", "/dashboard/rewards", "/dashboard/design", "/dashboard/team", "/dashboard/reviews", "/dashboard/billing"]);
+  await check(await fil(await owner(browser)), ["/dashboard", "/dashboard/customers", "/dashboard/rewards", "/dashboard/design", "/dashboard/team", "/dashboard/reviews", "/dashboard/details", "/dashboard/reminders", "/dashboard/billing"]);
   await check(await fil(await boss(browser)), ["/admin", "/admin/shops", "/admin/payments", "/admin/log", "/admin/settings", "/admin/settings?tab=plans", "/admin/settings?tab=payments"]);
   // Switching back with one tap.
   const p = await fil(await newPage(browser));
@@ -266,7 +266,7 @@ test("no serious accessibility problems on any screen", async ({ browser }) => {
   const visitor = await newPage(browser);
   await join(visitor, "Ligaya Dela Cruz", "09175550315");
   await scan(visitor, ["/", "/help", "/privacy?shop=salon-amihan", "/terms", "/dashboard/sign-up", "/s/salon-amihan", "/s/salon-amihan/reviews", "/wallet", visitor.url().split("?")[0]!, "/nope", "/dashboard/reset", "/dashboard/reset?code=sample"]);
-  await scan(await owner(browser), ["/dashboard", "/dashboard/customers", "/dashboard/rewards", "/dashboard/design", "/dashboard/team", "/dashboard/reviews", "/dashboard/billing"]);
+  await scan(await owner(browser), ["/dashboard", "/dashboard/customers", "/dashboard/rewards", "/dashboard/design", "/dashboard/team", "/dashboard/reviews", "/dashboard/details", "/dashboard/reminders", "/dashboard/billing"]);
   await scan(await boss(browser), ["/admin", "/admin/shops", "/admin/payments", "/admin/log", "/admin/settings", "/admin/settings?tab=plans", "/admin/settings?tab=payments"]);
   const staff = await counter(browser);
   await scan(staff, ["/staff"]);

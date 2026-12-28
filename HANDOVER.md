@@ -66,7 +66,9 @@ On your computer, `.env.local` needs only `APP_SECRET`. Without `DATABASE_URL`, 
    - Check that the name Konek+ is free to use (IPOPHL trademark, DTI/SEC, domain, Facebook page).
 4. **Pilot:** run with 3 to 5 real shops, including one laundry and one milk tea shop, and adjust from their feedback.
 5. **Admin "Needs your attention" list online:** it is tested on your computer but not yet on the live site, because that needs the admin two-factor sign-in.
-6. **Landing page:** the home page helps people choose where to go, but it doesn't yet explain the product to new shop owners.
+6. **Update the live database, then deploy:** run `pnpm db:migrate:live` first (it adds the plan, reward, reminder and shop detail tables), then deploy.
+7. **Tell shops on Free or Starter** what changes on their plan, before that deploy.
+8. **Landing page:** the home page helps people choose where to go, but it doesn't yet explain the product to new shop owners.
 
 ## Good to know
 
