@@ -9,6 +9,7 @@ import { AppError } from "@/lib/errors";
 import { maskPhone, normalizePhone } from "@/lib/phone";
 import { accountAdmin } from "@/lib/supabase";
 import { GRACE_DAYS } from "@/modules/billing/entitlements";
+import { liveMember } from "@/modules/customers/live";
 import { adminLogEntry as log, billingState, paymentSettingsInput } from "@/modules/billing/service";
 
 /**
@@ -33,7 +34,7 @@ export async function overview(now = new Date()) {
     suspended: await db.$count(tenants, isNotNull(tenants.suspendedAt)),
     trial: states.filter((s) => s === "trial").length,
     paying: states.filter((s) => s === "active" || s === "grace").length,
-    customers: await db.$count(memberships),
+    customers: await db.$count(memberships, liveMember()),
     pendingPayments: await db.$count(paymentSubmissions, eq(paymentSubmissions.status, "pending")),
     collectedThisMonth: paid!.sum,
   };
@@ -44,7 +45,7 @@ export async function listShops(f: { q?: string; filter?: ShopFilter; page?: num
   const db = await systemDb();
   const q = f.q?.trim().replace(/[\\%_]/g, "\\$&");
   const lastActivity = db.select({ tenantId: ledgerEntries.tenantId, at: max(ledgerEntries.createdAt).as("at") }).from(ledgerEntries).groupBy(ledgerEntries.tenantId).as("la");
-  const customers = db.select({ tenantId: memberships.tenantId, n: count().as("n") }).from(memberships).groupBy(memberships.tenantId).as("mc");
+  const customers = db.select({ tenantId: memberships.tenantId, n: count().as("n") }).from(memberships).where(liveMember()).groupBy(memberships.tenantId).as("mc");
   const rows = await db.select({
     id: tenants.id, name: tenants.name, slug: tenants.slug, shopType: tenants.shopType, createdAt: tenants.createdAt, suspendedAt: tenants.suspendedAt,
     planId: subscriptions.planId, endsAt: subscriptions.endsAt, isTrial: subscriptions.isTrial,
@@ -86,13 +87,13 @@ export async function shopDetail(tenantId: string, now = new Date()) {
   return {
     shop, sub: sub ?? null, state: billingState(sub, now),
     owners: owners.map((o) => ({ ...o, ...(accounts.get(o.userId) ?? { email: "(account not found)", disabled: false }) })),
-    customers: await db.$count(memberships, eq(memberships.tenantId, shop.id)),
+    customers: await db.$count(memberships, and(eq(memberships.tenantId, shop.id), liveMember())),
     lastActivity: activity?.last ?? null, visits30: activity?.visits30 ?? 0,
     staff: await db.select({ id: staff.id, name: staff.name, role: staff.role, lockedUntil: staff.lockedUntil, failedAttempts: staff.failedAttempts }).from(staff)
       .where(and(eq(staff.tenantId, shop.id), eq(staff.active, true))).orderBy(staff.name),
     devices: await db.select({ id: staffDevices.id, name: staffDevices.name, pairedAt: staffDevices.pairedAt }).from(staffDevices)
       .where(and(eq(staffDevices.tenantId, shop.id), isNull(staffDevices.revokedAt), isNotNull(staffDevices.pairedAt))).orderBy(staffDevices.name),
-    payments: await db.select({ id: paymentSubmissions.id, planId: paymentSubmissions.planId, months: paymentSubmissions.months, amountCentavos: paymentSubmissions.amountCentavos, reference: paymentSubmissions.reference, status: paymentSubmissions.status, createdAt: paymentSubmissions.createdAt })
+    payments: await db.select({ id: paymentSubmissions.id, planId: paymentSubmissions.planId, kind: paymentSubmissions.kind, items: paymentSubmissions.items, months: paymentSubmissions.months, amountCentavos: paymentSubmissions.amountCentavos, reference: paymentSubmissions.reference, status: paymentSubmissions.status, createdAt: paymentSubmissions.createdAt })
       .from(paymentSubmissions).where(eq(paymentSubmissions.tenantId, shop.id)).orderBy(desc(paymentSubmissions.createdAt)).limit(10),
     log: await db.select().from(adminLog).where(eq(adminLog.tenantId, shop.id)).orderBy(desc(adminLog.createdAt)).limit(20),
     plans: await db.select().from(plans).orderBy(plans.sort),
@@ -184,10 +185,10 @@ export async function lookupCustomer(a: Admin, tenantId: string, rawPhone: strin
 export async function listPayments(status: "pending" | "approved" | "rejected", limit = 50) {
   const db = await systemDb();
   return db.select({
-    id: paymentSubmissions.id, tenantId: paymentSubmissions.tenantId, shop: tenants.name, planId: paymentSubmissions.planId, months: paymentSubmissions.months,
+    id: paymentSubmissions.id, tenantId: paymentSubmissions.tenantId, shop: tenants.name, planId: paymentSubmissions.planId, plan: plans.name, kind: paymentSubmissions.kind, items: paymentSubmissions.items, shownCentavos: paymentSubmissions.shownCentavos, months: paymentSubmissions.months,
     amountCentavos: paymentSubmissions.amountCentavos, method: paymentSubmissions.method, reference: paymentSubmissions.reference, note: paymentSubmissions.note,
     createdAt: paymentSubmissions.createdAt, reviewedAt: paymentSubmissions.reviewedAt, periodEndsAt: paymentSubmissions.periodEndsAt,
-  }).from(paymentSubmissions).innerJoin(tenants, eq(tenants.id, paymentSubmissions.tenantId)).where(eq(paymentSubmissions.status, status))
+  }).from(paymentSubmissions).innerJoin(tenants, eq(tenants.id, paymentSubmissions.tenantId)).innerJoin(plans, eq(plans.id, paymentSubmissions.planId)).where(eq(paymentSubmissions.status, status))
     .orderBy(status === "pending" ? paymentSubmissions.createdAt : desc(paymentSubmissions.reviewedAt)).limit(limit);
 }
 
@@ -253,7 +254,7 @@ export async function searchShops(raw: string) {
 }
 
 const LOG_GROUPS = {
-  payments: ["payment.approved", "payment.rejected"], plans: ["plan.set"], shops: ["shop.suspended", "shop.resumed"],
+  payments: ["payment.approved", "payment.rejected"], plans: ["plan.set", "plan.created", "plan.changed", "plan.retired", "plan.restored"], features: ["feature.changed", "feature.override", "feature.override_removed"], shops: ["shop.suspended", "shop.resumed"],
   support: ["staff.unlocked", "device.disconnected", "owner.disabled", "owner.enabled"], customers: ["customer.lookup"], settings: ["settings.payment"],
 } as const;
 export type LogGroup = keyof typeof LOG_GROUPS;

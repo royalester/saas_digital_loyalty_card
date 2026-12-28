@@ -33,7 +33,7 @@ export function ConnectPhone({ branches }: { branches: { id: string; name: strin
   });
   return (
     <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); submit(new FormData(e.currentTarget)); }}>
-      <Field label={m.phoneName} name="name" defaultValue={m.phoneDefault} maxLength={40} required />
+      <Field label={m.phoneName} name="name" placeholder={m.phonePlaceholder} maxLength={40} required />
       {branches.length > 1 ? <Select label={m.branch} name="branch">{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select>
         : <input type="hidden" name="branch" value={branches[0]?.id} />}
       <Message state={state} /><button className={solid + " justify-self-start"} disabled={busy}><Icon name="qr" />{m.connect}</button>

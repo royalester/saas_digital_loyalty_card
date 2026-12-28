@@ -1,10 +1,11 @@
 import { and, desc, eq, gte, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Tx } from "@/db/client";
-import { balances, ledgerEntries, rewards } from "@/db/schema";
+import { balances, ledgerEntries, memberships, rewards } from "@/db/schema";
 import { withTenant } from "@/db/with-tenant";
 import { AppError } from "@/lib/errors";
 import { audit } from "@/modules/audit/service";
+import { assertCanStamp, hasFeature } from "@/modules/billing/entitlements";
 import { computeEarn, pickTier, unitsToExpire, type EarnEvent } from "@/modules/programs/engine";
 import { getActiveProgram, listTiers } from "@/modules/programs/queries";
 import { unitName } from "@/modules/programs/schema";
@@ -18,7 +19,9 @@ const undo = alias(ledgerEntries, "undo");
 /** Locks the card so two actions on it can never overlap. */
 async function lockBalance(tx: Tx, tenantId: string, membershipId: string) {
   const [b] = await tx.select().from(balances).where(and(eq(balances.tenantId, tenantId), eq(balances.membershipId, membershipId))).for("update");
-  if (!b) throw new AppError("card_missing", "Card not found.");
+  // A removed customer's card takes no more stamps or rewards.
+  const [m] = b ? await tx.select({ removedAt: memberships.removedAt }).from(memberships).where(and(eq(memberships.tenantId, tenantId), eq(memberships.id, membershipId))) : [];
+  if (!b || !m || m.removedAt) throw new AppError("card_missing", "Card not found.");
   return b;
 }
 /** A retry of a finished action returns the first result instead of acting again. */
@@ -44,7 +47,8 @@ async function expireDue(tx: Tx, tenantId: string, membershipId: string, balance
 /** Current tier from visits in each tier's rolling window. Reversed visits do not count. */
 export async function currentTier(tx: Tx, tenantId: string, membershipId: string, now = new Date()) {
   const all = await listTiers(tx, tenantId);
-  if (!all.length) return null;
+  // Levels are kept while the shop's plan leaves them out, but they give no bonus.
+  if (!all.length || !(await hasFeature(tx, tenantId, "levels", now))) return null;
   const since = (months: number) => {
     const d = new Date(now);
     d.setUTCMonth(d.getUTCMonth() - months);
@@ -65,6 +69,7 @@ export function earn(actor: Actor, input: Base & EarnEvent & { approvedById?: st
     const b = await lockBalance(tx, tenantId, input.membershipId);
     const repeat = await findRepeat(tx, tenantId, "earn", input);
     if (repeat) return { entry: repeat, balance: b.units, repeated: true };
+    await assertCanStamp(tx, tenantId, now);
 
     const { config, versionId } = await getActiveProgram(tx, tenantId);
     const tier = await currentTier(tx, tenantId, input.membershipId, now);

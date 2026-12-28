@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LegalLinks } from "@/components/legal/legal-links";
 import { Icon } from "@/components/ui/icon";
 import { LangSwitch } from "@/components/ui/lang-switch";
 import { outline } from "@/components/ui/styles";
@@ -29,6 +30,7 @@ export default async function HelpPage() {
           {r !== "admin" && <Link className="inline-flex min-h-12 items-center gap-1.5 justify-self-start font-bold underline" href={`${start[r]}?tour=1`}><Icon name="sparkle" />{t.help.tour}</Link>}
         </section>
       ))}
+      <LegalLinks className="border-t-2 pt-3" />
     </main>
   );
 }

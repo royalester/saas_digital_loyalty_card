@@ -9,7 +9,8 @@ import { hashPin } from "@/lib/tokens";
 import { audit } from "@/modules/audit/service";
 import { programConfig, type ProgramConfig } from "@/modules/programs/schema";
 import { saveProgram } from "@/modules/programs/service";
-import { themes } from "@/themes/ids";
+import { assertFeature, getEntitlements, hasFeature } from "@/modules/billing/entitlements";
+import { baseTheme, themes } from "@/themes/ids";
 
 export type Owner = { userId: string; tenantId: string };
 const by = (o: Owner) => `owner:${o.userId}`;
@@ -59,6 +60,7 @@ export const addTier = (o: Owner, raw: unknown) => {
   const multiplierPercent = toCentavos(t.multiplier);
   if (multiplierPercent < 100 || multiplierPercent > 1000) throw new AppError("input", "The bonus must be between 1 and 10 times.");
   return withTenant(o.tenantId, async (tx) => {
+    await assertFeature(tx, o.tenantId, "levels");
     await tx.insert(tiers).values({ tenantId: o.tenantId, name: t.name, minVisits: t.minVisits, multiplierPercent, perks: `Earn ${multiplierPercent / 100}x` });
   });
 };
@@ -69,11 +71,15 @@ export const removeTier = (o: Owner, id: string) => withTenant(o.tenantId, async
 export const designInput = z.object({ name: z.string().trim().min(2).max(40), themeId: z.enum(themes), accent: z.string().regex(/^#[0-9a-f]{6}$/i, "Choose a colour.").optional() });
 export const updateDesign = (o: Owner, raw: unknown) => withTenant(o.tenantId, async (tx) => {
   const d = designInput.parse(raw);
-  const [shop] = await tx.select({ old: tenants.themeOptions }).from(tenants).where(eq(tenants.id, o.tenantId));
-  await tx.update(tenants).set({ name: d.name, themeId: d.themeId, themeOptions: { ...shop!.old, accent: d.accent } }).where(eq(tenants.id, o.tenantId));
+  const [shop] = await tx.select({ old: tenants.themeOptions, themeId: tenants.themeId, shopType: tenants.shopType }).from(tenants).where(eq(tenants.id, o.tenantId));
+  // On a plan without designs, the shop's earlier choice stays saved for when it upgrades.
+  const free = await hasFeature(tx, o.tenantId, "designs");
+  if (!free && d.themeId !== baseTheme(shop!.shopType)) await assertFeature(tx, o.tenantId, "designs");
+  await tx.update(tenants).set({ name: d.name, themeId: free ? d.themeId : shop!.themeId, themeOptions: { ...shop!.old, accent: d.accent } }).where(eq(tenants.id, o.tenantId));
 });
 
 export const team = (o: Owner) => withTenant(o.tenantId, async (tx) => ({
+  maxStaff: (await getEntitlements(tx, o.tenantId)).maxStaff,
   people: await tx.select({ id: staff.id, name: staff.name, role: staff.role, lockedUntil: staff.lockedUntil }).from(staff).where(and(eq(staff.tenantId, o.tenantId), eq(staff.active, true))).orderBy(staff.name),
   devices: (await tx.select().from(staffDevices).where(and(eq(staffDevices.tenantId, o.tenantId), isNull(staffDevices.revokedAt))).orderBy(staffDevices.name)).filter((d) => d.pairedAt),
   branches: await tx.select({ id: branches.id, name: branches.name }).from(branches).where(eq(branches.tenantId, o.tenantId)).orderBy(branches.createdAt),

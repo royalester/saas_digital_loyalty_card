@@ -19,3 +19,8 @@ export async function dates() {
   const make = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(l, { timeZone: "Asia/Manila", ...o });
   return { day: make({ dateStyle: "medium" }), long: make({ dateStyle: "long" }), dayTime: make({ dateStyle: "medium", timeStyle: "short" }), time: make({ timeStyle: "short" }) };
 }
+
+/** "Dec 2026", for reviews: enough to show they're recent without pinning down a visit. */
+export async function monthYear() {
+  return new Intl.DateTimeFormat(locale(await getLang()), { timeZone: "Asia/Manila", month: "short", year: "numeric" });
+}

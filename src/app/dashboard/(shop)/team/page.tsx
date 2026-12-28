@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ConfirmButton } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/empty";
 import { Icon } from "@/components/ui/icon";
@@ -32,11 +33,12 @@ export default async function Team() {
               <span className="flex"><PinReset id={p.id} name={p.name} />
                 <ConfirmButton label={m.remove} title={m.removeTitle(p.name)} text={m.removeText} confirm={m.remove} action={removePerson.bind(null, p.id)} /></span></li>))}</ul>
             : <p className="mb-4 font-bold">{m.noPeople}</p>}
-          <ActionForm action={addPerson} submit={m.addPerson} icon="addPerson" clear>
+          {crew.maxStaff !== null && <p className="mb-3">{t.features.owner.staffCount(crew.people.length, crew.maxStaff)}{crew.people.length >= crew.maxStaff && <> {t.features.owner.staffFull} <Link href="/dashboard/billing" className="font-bold underline">{t.owner.seePlans}</Link></>}</p>}
+          {(crew.maxStaff === null || crew.people.length < crew.maxStaff) && <ActionForm action={addPerson} submit={m.addPerson} icon="addPerson" clear>
             <Field label={m.name} name="name" maxLength={40} required />
             <Field label={m.pin} name="pin" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} autoComplete="off" required />
             <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="manager" className="size-6 flex-none accent-[#15171c]" />{m.managerBox}</label>
-          </ActionForm>
+          </ActionForm>}
         </section>
         <section id="phones" className="scroll-mt-24">
           <Step n={2} done={crew.devices.length > 0} title={m.step2} text={m.step2Text} doneLabel={m.doneStep} />

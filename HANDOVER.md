@@ -40,7 +40,7 @@ Owners tap **Forgot your password?** on the sign-in page, type their email and g
 - **Admin account online:** run `pnpm admin:add you@example.com` once, sign in at `/admin/sign-in` and set up the authenticator app.
 - **Payment details:** in `/admin` → Settings, enter your GCash number and bank account. Owners see these on their Plan page.
 - **Invite code:** owners need it to sign up during the pilot. It is the `INVITE_CODE` setting in Vercel. Remove or change it when sign-up opens to everyone.
-- **Plans and prices:** Free (50 customers), Starter ₱399 and Pro ₱799 are stored in the database (`plans` table). There is no screen to change them yet, so a price change is done directly in the database.
+- **Plans and prices:** Free (50 customers), Starter ₱399 and Pro ₱799. Change prices, limits, features and add-ons in `/admin` → Settings. Tell shops before raising a price, as the Terms promise.
 
 ### Settings the app reads
 
@@ -62,8 +62,7 @@ On your computer, `.env.local` needs only `APP_SECRET`. Without `DATABASE_URL`, 
 1. **Filipino text review:** a native speaker should read every screen in Filipino. Some words were kept in English on purpose (for example "Rewards" and "+1 stamps"). The text is in `src/i18n/fil/`.
 2. **Real-phone test:** scan and stamp on a low-cost Android phone and on an iPhone, over mobile data. The goal is under 5 seconds from scan to confirmation.
 3. **Legal:**
-   - Have a lawyer review the privacy notice (`/privacy`) under the Data Privacy Act, and check whether you need National Privacy Commission registration.
-   - Add a Terms of Use page, which doesn't exist yet.
+   - Have a lawyer review the privacy notice (`/privacy`) and the Terms (`/terms`) under the Data Privacy Act, and check whether you need National Privacy Commission registration.
    - Check that the name Konek+ is free to use (IPOPHL trademark, DTI/SEC, domain, Facebook page).
 4. **Pilot:** run with 3 to 5 real shops, including one laundry and one milk tea shop, and adjust from their feedback.
 5. **Admin "Needs your attention" list online:** it is tested on your computer but not yet on the live site, because that needs the admin two-factor sign-in.

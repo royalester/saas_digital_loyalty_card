@@ -6,14 +6,14 @@ import { Themed } from "@/components/themed";
 import { withTenant } from "@/db/with-tenant";
 import { getActiveProgram, listRewards } from "@/modules/programs/queries";
 import { unitName } from "@/modules/programs/schema";
-import { findShop } from "@/modules/tenants/service";
+import { findShopLook } from "@/modules/tenants/service";
 import { getTheme } from "@/themes/registry";
 import { toShopView } from "@/themes/view";
 import { PrintButton } from "./print";
 
 export const metadata: Metadata = { title: "Counter poster" };
 export default async function Poster({ params }: { params: Promise<{ slug: string }> }) {
-  const shop = await findShop((await params).slug);
+  const shop = await findShopLook((await params).slug);
   if (!shop) notFound();
   const { config, reward } = await withTenant(shop.id, async (tx) => ({ config: (await getActiveProgram(tx, shop.id)).config, reward: (await listRewards(tx, shop.id))[0] }));
   // A printed code lasts for years, so it uses the configured address, not whichever one was opened.

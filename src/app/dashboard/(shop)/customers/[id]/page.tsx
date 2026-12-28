@@ -10,6 +10,7 @@ import { requireOwner } from "@/lib/owner-session";
 import { localPhone } from "@/lib/phone";
 import { customerDetail } from "@/modules/reports/queries";
 import { toCardView } from "@/themes/view";
+import { CustomerPrivacy } from "./privacy-actions";
 import { UndoButton } from "./undo-button";
 
 export default async function CustomerPage({ params }: { params: Promise<{ id: string }> }) {
@@ -54,6 +55,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
           );
         })}</ul> : <p>{k.historyEmpty}</p>}
       </section>
+      <CustomerPrivacy id={id} name={c.card.name} canText={c.canText} />
     </div>
   );
 }

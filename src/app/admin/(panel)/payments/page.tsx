@@ -1,7 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ConfirmButton } from "@/components/ui/dialog";
+import { Notice } from "@/components/ui/empty";
 import { PageHead } from "@/components/ui/shell";
+import { isFeature } from "@/config/features";
 import { dates, getT } from "@/i18n/server";
 import { peso } from "@/lib/numbers";
 import { listPayments } from "@/modules/admin/service";
@@ -23,11 +25,14 @@ export default async function Payments() {
             </a>
             <div>
               <p className="text-xl"><b>{peso(p.amountCentavos)}</b> {g.by(method[p.method], "")}<b>{p.reference}</b></p>
-              <p><Link className="font-bold underline" href={`/admin/shops/${p.tenantId}`}>{p.shop}</Link> · {g.forPlan(p.planId, p.months, d.dayTime.format(p.createdAt))}</p>
+              <p><Link className="font-bold underline" href={`/admin/shops/${p.tenantId}`}>{p.shop}</Link> · {p.kind === "addons" ? `${t.features.admin.paymentAddons(p.plan)} · ${d.dayTime.format(p.createdAt)}` : g.forPlan(p.plan, p.months, d.dayTime.format(p.createdAt))}</p>
+              {(p.items.length > 1 || p.kind === "addons") && <ul className="mt-2 max-w-sm border-y-2">{p.items.map((i) => (
+                <li key={i.key} className="flex justify-between gap-4 py-1"><span>{i.kind === "addon" ? "+ " : ""}{isFeature(i.key) ? t.features.items[i.key].name : i.name}{i.days ? ` (${p.kind === "addons" ? t.features.owner.daysOnly(i.days) : t.features.owner.daysOf(i.days)})` : ""}</span><b className="tabular-nums">{peso(i.centavos)}</b></li>))}</ul>}
+              {p.shownCentavos !== null && <div className="mt-2"><Notice ok={false}>{t.features.admin.shown(peso(p.shownCentavos))}</Notice></div>}
               <p className="mt-2"><a className="inline-flex min-h-12 items-center font-bold underline" href={`/admin/proof/${p.id}`} target="_blank" rel="noreferrer">{g.openReceipt}</a></p>
             </div>
             <div className="grid content-start gap-3 md:w-64">
-              <ConfirmButton look="solid" tone="normal" icon="check" label={g.approve(peso(p.amountCentavos))} title={g.approveTitle(peso(p.amountCentavos), p.shop ?? "")} text={g.approveText(p.months)} confirm={g.approve(peso(p.amountCentavos))} action={approve.bind(null, p.id)} />
+              <ConfirmButton look="solid" tone="normal" icon="check" label={g.approve(peso(p.amountCentavos))} title={g.approveTitle(peso(p.amountCentavos), p.shop ?? "")} text={p.kind === "addons" ? t.features.admin.approveAddons : g.approveText(p.months)} confirm={g.approve(peso(p.amountCentavos))} action={approve.bind(null, p.id)} />
               <RejectForm paymentId={p.id} />
             </div>
           </li>))}</ul> : <p className="text-lg">{g.nothing}</p>}

@@ -1,4 +1,7 @@
+import { translateError } from "@/i18n/errors";
+import { getLang } from "@/i18n/server";
 import { toCsv } from "@/lib/csv";
+import { AppError } from "@/lib/errors";
 import { requireOwner } from "@/lib/owner-session";
 import { limit } from "@/lib/rate-limit";
 import { exportCustomers, manilaToday, SORTS } from "@/modules/reports/queries";
@@ -16,7 +19,13 @@ export async function GET(request: Request) {
   } catch {
     return new Response("Too many downloads. Try again in an hour.", { status: 429 });
   }
-  const rows = await exportCustomers(tenantId, { search, inactiveDays, ready, sort }, `owner:${userId}`);
+  let rows;
+  try {
+    rows = await exportCustomers(tenantId, { search, inactiveDays, ready, sort }, `owner:${userId}`);
+  } catch (e) {
+    if (e instanceof AppError && e.code === "feature_locked") return new Response(translateError(e.message, await getLang()), { status: 403 });
+    throw e;
+  }
   const day = new Date(manilaToday().getTime() + 8 * 3_600_000).toISOString().slice(0, 10);
   return new Response(toCsv(rows), {
     headers: {

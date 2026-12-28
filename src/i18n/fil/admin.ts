@@ -74,7 +74,7 @@ export const admin: typeof en = {
     back: "Lahat ng tindahan",
     joinPage: "Join page",
     poster: "Poster",
-    tabs: { summary: "Buod", plan: "Plan at bayad", team: "Staff at phones", support: "Suporta", log: "Log" },
+    tabs: { summary: "Buod", plan: "Plan at bayad", features: "Features", team: "Staff at phones", support: "Suporta", log: "Log" },
     stats: { plan: "Plan", ends: "Matatapos ang plan", customers: "Customers", visits: "Bisita, huling 30 araw" },
     pause: "I-pause ang tindahan",
     pauseTitle: "I-pause ang tindahang ito?",
@@ -166,7 +166,7 @@ export const admin: typeof en = {
   log: {
     title: "Admin log",
     text: "Bawat ginawa ng admin, pinakabago sa itaas, kasama ang dahilan.",
-    filters: { all: "Lahat", payments: "Mga bayad", plans: "Mga plan", shops: "Pause at resume", support: "Suporta", customers: "Paghanap ng customer", settings: "Settings" },
+    filters: { all: "Lahat", payments: "Mga bayad", plans: "Mga plan", features: "Features", shops: "Pause at resume", support: "Suporta", customers: "Paghanap ng customer", settings: "Settings" },
     empty: "Wala pa rito.",
     back: "Mas bago",
     next: "Mas luma",
@@ -175,6 +175,8 @@ export const admin: typeof en = {
     "payment.approved": "Nag-apruba ng bayad", "payment.rejected": "Tumanggi sa bayad", "plan.set": "Pinalitan ang plan", "shop.suspended": "Na-pause ang tindahan",
     "shop.resumed": "Na-resume ang tindahan", "staff.unlocked": "Nag-unlock ng PIN ng staff", "device.disconnected": "Nag-disconnect ng phone", "owner.disabled": "Nag-disable ng account ng may-ari",
     "owner.enabled": "Nag-enable ng account ng may-ari", "customer.lookup": "Naghanap ng customer", "settings.payment": "Pinalitan ang payment details",
+    "feature.changed": "Nagbago ng feature", "feature.override": "Nagtakda ng feature para sa isang tindahan", "feature.override_removed": "Ibinalik ang feature sa plan",
+    "plan.created": "Gumawa ng plan", "plan.changed": "Binago ang presyo o laman ng plan", "plan.retired": "Itinigil ang pagbenta ng plan", "plan.restored": "Ibinenta ulit ang plan",
   },
   notFound: "(hindi nakita)",
 };

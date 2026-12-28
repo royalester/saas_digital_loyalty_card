@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type BrowserContextOptions, type Page } from "@playwright/test";
-import { findAtCounter, newPage, pin } from "./helpers";
+import { confirmDialog, findAtCounter, newPage, pin } from "./helpers";
 
 /**
  * The things real people do: tap the wrong PIN, type odd things, double-tap, lose signal,
@@ -138,9 +138,9 @@ test("every screen fits small phones, big screens and 200% zoom", async ({ brows
     const visitor = watch(await newPage(browser, size), errors);
     await visitor.context().addCookies(await seed.context().cookies());
     const pages: [Page, string[]][] = [
-      [visitor, ["/", "/help", "/s/salon-amihan", "/wallet", card, "/nope"]],
-      [watch(await owner(browser, size), errors), ["/dashboard", "/dashboard/customers", "/dashboard/rewards", "/dashboard/design", "/dashboard/team", "/dashboard/billing"]],
-      [watch(await boss(browser, size), errors), ["/admin", "/admin/shops", "/admin/payments", "/admin/log", "/admin/settings"]],
+      [visitor, ["/", "/help", "/privacy", "/privacy?shop=salon-amihan", "/terms", "/s/salon-amihan", "/s/salon-amihan/reviews", "/wallet", card, "/nope"]],
+      [watch(await owner(browser, size), errors), ["/dashboard", "/dashboard/customers", "/dashboard/rewards", "/dashboard/design", "/dashboard/team", "/dashboard/reviews", "/dashboard/billing"]],
+      [watch(await boss(browser, size), errors), ["/admin", "/admin/shops", "/admin/payments", "/admin/log", "/admin/settings", "/admin/settings?tab=plans", "/admin/settings?tab=payments"]],
     ];
     for (const [p, paths] of pages) {
       for (const path of paths) {
@@ -197,9 +197,9 @@ test("Filipino everywhere, with nothing left blank", async ({ browser }) => {
       await expect(p.getByTestId("lang-switch").first(), path).toHaveAccessibleName(/Read in English/);
     }
   };
-  await check(await fil(await newPage(browser)), ["/", "/help", "/s/salon-amihan", "/wallet", "/nope"]);
-  await check(await fil(await owner(browser)), ["/dashboard", "/dashboard/customers", "/dashboard/rewards", "/dashboard/design", "/dashboard/team", "/dashboard/billing"]);
-  await check(await fil(await boss(browser)), ["/admin", "/admin/shops", "/admin/payments", "/admin/log", "/admin/settings"]);
+  await check(await fil(await newPage(browser)), ["/", "/help", "/privacy", "/terms", "/s/salon-amihan", "/s/salon-amihan/reviews", "/wallet", "/nope"]);
+  await check(await fil(await owner(browser)), ["/dashboard", "/dashboard/customers", "/dashboard/rewards", "/dashboard/design", "/dashboard/team", "/dashboard/reviews", "/dashboard/billing"]);
+  await check(await fil(await boss(browser)), ["/admin", "/admin/shops", "/admin/payments", "/admin/log", "/admin/settings", "/admin/settings?tab=plans", "/admin/settings?tab=payments"]);
   // Switching back with one tap.
   const p = await fil(await newPage(browser));
   await p.goto("/");
@@ -265,12 +265,112 @@ test("no serious accessibility problems on any screen", async ({ browser }) => {
   };
   const visitor = await newPage(browser);
   await join(visitor, "Ligaya Dela Cruz", "09175550315");
-  await scan(visitor, ["/", "/help", "/s/salon-amihan", "/wallet", visitor.url().split("?")[0]!, "/nope", "/dashboard/reset", "/dashboard/reset?code=sample"]);
-  await scan(await owner(browser), ["/dashboard", "/dashboard/customers", "/dashboard/rewards", "/dashboard/design", "/dashboard/team", "/dashboard/billing"]);
-  await scan(await boss(browser), ["/admin", "/admin/shops", "/admin/payments", "/admin/log", "/admin/settings"]);
+  await scan(visitor, ["/", "/help", "/privacy?shop=salon-amihan", "/terms", "/dashboard/sign-up", "/s/salon-amihan", "/s/salon-amihan/reviews", "/wallet", visitor.url().split("?")[0]!, "/nope", "/dashboard/reset", "/dashboard/reset?code=sample"]);
+  await scan(await owner(browser), ["/dashboard", "/dashboard/customers", "/dashboard/rewards", "/dashboard/design", "/dashboard/team", "/dashboard/reviews", "/dashboard/billing"]);
+  await scan(await boss(browser), ["/admin", "/admin/shops", "/admin/payments", "/admin/log", "/admin/settings", "/admin/settings?tab=plans", "/admin/settings?tab=payments"]);
   const staff = await counter(browser);
   await scan(staff, ["/staff"]);
   expect(problems).toEqual([]);
+});
+
+test("privacy: read the notice from the join page, stop offers, remove a card", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  // The notice opened from a shop's join page names that shop, and a link to a section opens it.
+  const reader = watch(await newPage(browser), errors);
+  await reader.goto("/s/salon-amihan");
+  const notice = reader.getByRole("link", { name: "Privacy notice" });
+  await expect(notice).toHaveAttribute("href", "/privacy?shop=salon-amihan");
+  await reader.goto("/privacy?shop=salon-amihan#rights");
+  await expect(reader.getByTestId("shop-note")).toContainText("You're joining Salon Amihan");
+  await expect(reader.getByRole("heading", { name: "In plain words" })).toBeVisible();
+  await expect(reader.locator("details#rights")).toHaveAttribute("open", "");
+  await expect(reader.getByText("To erasure or blocking")).toBeVisible();
+  await reader.getByRole("link", { name: /Cookies/ }).click();
+  await expect(reader.locator("details#cookies")).toHaveAttribute("open", "");
+  await expect(reader.getByText("konek_wallet")).toBeVisible();
+  await reader.goto("/terms");
+  await expect(reader.getByRole("heading", { name: "Terms of Service" })).toBeVisible();
+
+  // On the card: what the shop holds, offer texts on and off, then remove the card.
+  const customer = watch(await newPage(browser), errors);
+  await join(customer, "Amihan Privado", "09175550317");
+  await customer.getByRole("button", { name: "Got it" }).click();
+  const mine = customer.getByTestId("card-privacy");
+  await expect(mine).toContainText("Amihan Privado");
+  await expect(mine).toContainText("0917 555 0317");
+  await expect(customer.getByTestId("offers-state")).toContainText("Off.");
+  await customer.getByTestId("offers-toggle").click();
+  await expect(customer.getByTestId("offers-state")).toContainText("On.");
+  await customer.reload();
+  await expect(customer.getByTestId("offers-state")).toContainText("On.");
+  await customer.getByTestId("offers-toggle").click();
+  await expect(customer.getByTestId("offers-state")).toContainText("Off.");
+  await customer.getByTestId("remove-card").click();
+  await confirmDialog(customer, "Remove this card");
+  await expect(customer).toHaveURL(/\/wallet$/);
+  await expect(customer.getByRole("link", { name: /Salon Amihan/ })).toHaveCount(0);
+
+  // The owner erases a customer who asked.
+  await join(await newPage(browser), "Kidlat Burahin", "09175550318");
+  const p = watch(await owner(browser), errors);
+  await p.goto("/dashboard/customers?q=Kidlat");
+  await p.getByRole("link", { name: /Kidlat Burahin/ }).click();
+  await p.getByTestId("remove-customer").click();
+  await confirmDialog(p, "Remove customer", "The customer asked");
+  await expect(p).toHaveURL(/\/dashboard\/customers$/);
+  await p.goto("/dashboard/customers?q=Kidlat");
+  await expect(p.getByRole("link", { name: /Kidlat Burahin/ })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("reviews: only after a visit, approved by the owner, then public", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  const customer = watch(await newPage(browser), errors);
+  await join(customer, "Hiraya Bituin", "09175550319");
+  await customer.getByRole("button", { name: "Got it" }).click();
+  await expect(customer.getByTestId("card-review")).toContainText("You can rate the shop after your first visit.");
+
+  const staff = watch(await counter(browser), errors);
+  await findAtCounter(staff, "hiraya", "Hiraya Bituin");
+  await staff.locator("[name=amount]").fill("500");
+  await staff.getByRole("button", { name: "Add points" }).click();
+  await expect(staff.getByRole("heading", { name: "Done!" })).toBeVisible();
+
+  await customer.reload();
+  const box = customer.getByTestId("card-review");
+  // People tap the star; the radio button behind it is only for screen readers and keyboards.
+  await box.locator("label").filter({ hasText: "5 stars" }).click();
+  await expect(box.getByRole("radio", { name: "5 stars" })).toBeChecked();
+  await box.getByLabel("Tell others about it (optional)").fill("Ang galing ng gupit, mabait pa ang staff.");
+  await customer.getByTestId("send-review").click();
+  await expect(customer.getByTestId("review-status")).toHaveText("Waiting for the shop to approve it");
+  await expect(box).toContainText("Shown as Hiraya B.");
+
+  // Nothing public until the owner says so.
+  const stranger = watch(await newPage(browser), errors);
+  await stranger.goto("/s/salon-amihan/reviews");
+  await expect(stranger.getByText("Ang galing ng gupit")).toHaveCount(0);
+
+  const p = watch(await owner(browser), errors);
+  await p.goto("/dashboard/reviews");
+  const item = p.getByTestId("owner-reviews").locator("li", { hasText: "Ang galing ng gupit" });
+  await item.getByRole("button", { name: "Show it" }).click();
+  await expect(item).toHaveCount(0);
+
+  await stranger.goto("/s/salon-amihan");
+  await expect(stranger.getByTestId("join-reviews")).toContainText("Hiraya B.");
+  await expect(stranger.getByTestId("join-reviews")).toContainText("Verified visit");
+  await stranger.getByRole("link", { name: /See all/ }).click();
+  await expect(stranger).toHaveURL(/\/s\/salon-amihan\/reviews$/);
+  await expect(stranger.getByTestId("reviews")).toContainText("Ang galing ng gupit");
+  await expect(stranger.getByText("The shop chooses which ones to show.")).toBeVisible();
+  await expect(stranger.getByText("0917")).toHaveCount(0);
+
+  await customer.reload();
+  await expect(customer.getByTestId("review-status")).toHaveText("Shown on the shop's page");
+  expect(errors).toEqual([]);
 });
 
 test("forgot password: broken links explain what to do, and the new password is checked first", async ({ browser }) => {

@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { Locked } from "@/components/features/locked";
+import { isOn } from "@/config/features";
+import { accessFor } from "@/modules/features/service";
 import { Empty } from "@/components/ui/empty";
 import { Icon } from "@/components/ui/icon";
 import { PageHead } from "@/components/ui/shell";
@@ -17,6 +20,7 @@ export default async function Customers({ searchParams }: Props) {
   const { tenantId, shop } = await requireOwner();
   const [t, d, p] = await Promise.all([getT(), dates(), searchParams]);
   const c = t.owner.customers;
+  const download = (await accessFor(tenantId)).export;
   const q = typeof p.q === "string" ? p.q.slice(0, 60) : undefined;
   const inactive = [30, 60, 90].find((n) => String(n) === p.inactive);
   const ready = p.ready === "1";
@@ -64,7 +68,8 @@ export default async function Customers({ searchParams }: Props) {
         : empty ? <p className="text-lg">{empty}</p>
         : <Empty icon="customers" title={c.emptyTitle} text={c.emptyText}><a className={solid} href={`/poster/${shop.slug}`} target="_blank"><Icon name="print" />{t.owner.home.poster}</a></Empty>}
       {inactive && rows.length > 0 && <p>{c.textNote}</p>}
-      {rows.length > 0 && <p className="flex flex-wrap items-center gap-x-3 gap-y-1"><a className={outline} href={link({}, "/dashboard/customers/export")} download><Icon name="download" />{c.csv}</a><span className="text-[15px]">{filtered ? c.csvSome : c.csvAll} {c.csvPrivate}</span></p>}
+      {rows.length > 0 && isOn(download) && <p className="flex flex-wrap items-center gap-x-3 gap-y-1"><a className={outline} href={link({}, "/dashboard/customers/export")} download><Icon name="download" />{c.csv}</a><span className="text-[15px]">{filtered ? c.csvSome : c.csvAll} {c.csvPrivate}</span></p>}
+      {rows.length > 0 && download === "locked" && <Locked tenantId={tenantId} feature="export" />}
       <div className="flex gap-2">{page > 0 && <Link className={outline} href={link({ page: page - 1 })}><Icon name="back" />{c.back}</Link>}{more && <Link className={outline} href={link({ page: page + 1 })}>{c.next}<Icon name="chevron" /></Link>}</div>
     </div>
   );

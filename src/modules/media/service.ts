@@ -6,6 +6,7 @@ import { shopImages, tenants } from "@/db/schema";
 import { withTenant } from "@/db/with-tenant";
 import { audit } from "@/modules/audit/service";
 import { AppError } from "@/lib/errors";
+import { assertFeature } from "@/modules/billing/entitlements";
 
 export type ImageKind = "logo" | "photo";
 export const MAX_UPLOAD = 5 * 1024 * 1024;
@@ -38,6 +39,8 @@ export async function prepareImage(kind: ImageKind, input: Uint8Array) {
 export async function setShopImage(o: { tenantId: string; userId: string }, kind: ImageKind, input: Uint8Array) {
   const img = await prepareImage(kind, input);
   return withTenant(o.tenantId, async (tx) => {
+    // The logo is on every plan. Removing either picture always works.
+    if (kind === "photo") await assertFeature(tx, o.tenantId, "designs");
     const [row] = await tx.insert(shopImages).values({ tenantId: o.tenantId, kind, ...img }).returning({ id: shopImages.id });
     const url = `/img/${row!.id}`;
     await tx.delete(shopImages).where(and(eq(shopImages.tenantId, o.tenantId), eq(shopImages.kind, kind), ne(shopImages.id, row!.id)));

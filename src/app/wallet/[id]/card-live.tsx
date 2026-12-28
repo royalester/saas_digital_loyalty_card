@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Qr } from "@/components/qr";
 import { Themed } from "@/components/themed";
 import { Tour } from "@/components/tour/tour";
@@ -18,7 +18,7 @@ type Install = Event & { prompt: () => Promise<void> };
 const EVERY = 5000;
 
 /** Checks for new stamps while the card is on screen and keeps the QR code fresh. */
-export function CardLive({ initial, fresh }: { initial: Data; fresh: boolean }) {
+export function CardLive({ initial, fresh, privacy }: { initial: Data; fresh: boolean; privacy?: ReactNode }) {
   const t = useT();
   const c = t.customer.card;
   const dates = useDates();
@@ -154,6 +154,7 @@ export function CardLive({ initial, fresh }: { initial: Data; fresh: boolean }) 
           </li>
         ))}</ul> : <p>{c.noVisits}</p>}
       </section>
+      {privacy}
       <Tour role="customer" />
     </div>
   );

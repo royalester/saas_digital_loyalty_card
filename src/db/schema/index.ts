@@ -3,6 +3,8 @@ import {
   boolean, check, customType, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid,
 } from "drizzle-orm/pg-core";
 
+import type { FeatureCopy, FeatureKey } from "../../config/features";
+
 const bytes = customType<{ data: Uint8Array; driverData: Uint8Array }>({ dataType: () => "bytea" });
 const id = () => uuid("id").primaryKey().defaultRandom();
 const at = (name: string) => timestamp(name, { withTimezone: true });
@@ -18,8 +20,28 @@ export const plans = pgTable("plans", {
   priceCentavos: integer("price_centavos").notNull(),
   maxMembers: integer("max_members"),
   maxBranches: integer("max_branches").notNull(),
+  maxStaff: integer("max_staff"),
   sort: integer("sort").notNull().default(0),
+  /** A retired plan isn't sold any more. Shops already on it keep it until it ends. */
+  active: boolean("active").notNull().default(true),
 });
+
+/** One row per key in config/features.ts. */
+export const features = pgTable("features", {
+  key: text("key").$type<FeatureKey>().primaryKey(),
+  /** false = off for every shop, whatever they pay. */
+  enabled: boolean("enabled").notNull().default(true),
+  /** Can be bought on top of a paid plan that doesn't include it. */
+  sellable: boolean("sellable").notNull().default(false),
+  /** Add-on price per month. */
+  priceCentavos: integer("price_centavos").notNull().default(0),
+  copy: jsonb("copy").$type<FeatureCopy>().notNull().default({}),
+});
+
+export const planFeatures = pgTable("plan_features", {
+  planId: text("plan_id").notNull().references(() => plans.id, { onDelete: "cascade" }),
+  featureKey: text("feature_key").$type<FeatureKey>().notNull().references(() => features.key),
+}, (t) => [primaryKey({ columns: [t.planId, t.featureKey] })]);
 
 /** Konek+ staff who run the platform. They also need a second sign-in step (authenticator app). */
 export const platformAdmins = pgTable("platform_admins", {
@@ -89,12 +111,21 @@ export const shopImages = pgTable("shop_images", {
   createdAt: createdAt(),
 }, (t) => [index().on(t.tenantId, t.kind), check("kind", sql`${t.kind} in ('logo', 'photo')`)]);
 
+/** What a payment is for, line by line, with the prices at the time. days is set when only part of a month is charged. */
+export type PaymentItem = { kind: "plan" | "addon"; key: string; name: string; centavos: number; days?: number };
+
 /** An owner's GCash or bank transfer, waiting for an admin to check it. Approving it extends the plan once. */
 export const paymentSubmissions = pgTable("payment_submissions", {
   id: id(),
   tenantId: tenantId(),
   planId: text("plan_id").notNull().references(() => plans.id),
+  /** "addons" adds features to the current plan until it ends, so months is 0. */
+  kind: text("kind", { enum: ["plan", "addons"] }).notNull().default("plan"),
   months: integer("months").notNull(),
+  /** Empty on payments sent before add-ons existed. */
+  items: jsonb("items").$type<PaymentItem[]>().notNull().default([]),
+  /** Set only when the owner's screen showed a different total, such as when a price changed while they were paying. */
+  shownCentavos: integer("shown_centavos"),
   /** Worked out from the price list when submitted, never typed by the owner. */
   amountCentavos: integer("amount_centavos").notNull(),
   method: text("method", { enum: ["gcash", "bank"] }).notNull(),
@@ -115,7 +146,7 @@ export const paymentSubmissions = pgTable("payment_submissions", {
   index().on(t.tenantId, t.createdAt),
   index().on(t.status, t.createdAt),
   uniqueIndex("payment_reference_once").on(t.referenceKey).where(sql`${t.status} <> 'rejected'`),
-  check("payment_months", sql`${t.months} in (1, 3, 6, 12)`),
+  check("payment_months", sql`(${t.kind} = 'plan' and ${t.months} in (1, 3, 6, 12)) or (${t.kind} = 'addons' and ${t.months} = 0)`),
   check("payment_status", sql`${t.status} in ('pending', 'approved', 'rejected')`),
   check("payment_method", sql`${t.method} in ('gcash', 'bank')`),
 ]);
@@ -127,6 +158,31 @@ export const subscriptions = pgTable("subscriptions", {
   endsAt: at("ends_at"),
   isTrial: boolean("is_trial").notNull().default(false),
 });
+
+/** Features bought on top of the plan. */
+export const subscriptionAddons = pgTable("subscription_addons", {
+  tenantId: tenantId(),
+  featureKey: text("feature_key").$type<FeatureKey>().notNull().references(() => features.key),
+  /** null = ends with the plan. A date is set when a renewal leaves the add-on out: it runs to the end of what was paid. */
+  endsAt: at("ends_at"),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.featureKey] })]);
+
+/** An admin's decision for one shop. It wins over the plan. */
+export const tenantFeatures = pgTable("tenant_features", {
+  tenantId: tenantId(),
+  featureKey: text("feature_key").$type<FeatureKey>().notNull().references(() => features.key),
+  allowed: boolean("allowed").notNull(),
+  endsAt: at("ends_at"),
+  reason: text("reason").notNull(),
+  createdAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.featureKey] })]);
+
+/** Owners who tapped "I'm interested" on a locked feature. */
+export const featureInterest = pgTable("feature_interest", {
+  tenantId: tenantId(),
+  featureKey: text("feature_key").$type<FeatureKey>().notNull().references(() => features.key),
+  createdAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.featureKey] })]);
 
 /** userId is the Supabase Auth user id. */
 export const tenantUsers = pgTable("tenant_users", {
@@ -174,6 +230,8 @@ export const memberships = pgTable("memberships", {
   name: text("name").notNull(),
   phone: text("phone").notNull(),
   createdAt: createdAt(),
+  /** Set when the customer is removed. Name and number are wiped; the visit history stays, linked to no one. */
+  removedAt: at("removed_at"),
 }, (t) => [
   unique("memberships_tenant_id_id").on(t.tenantId, t.id),
   unique("memberships_tenant_phone").on(t.tenantId, t.phone),
@@ -190,6 +248,31 @@ export const consents = pgTable("consents", {
   withdrawnAt: at("withdrawn_at"),
 }, (t) => [
   index().on(t.tenantId, t.membershipId),
+  foreignKey({ columns: [t.tenantId, t.membershipId], foreignColumns: [memberships.tenantId, memberships.id] }).onDelete("cascade"),
+]);
+
+export type ReviewStatus = "pending" | "approved" | "rejected";
+
+/**
+ * One review per card, written only after a real visit. The shop approves it before the public sees it.
+ * Editing sends it back for approval. Removed with the customer's details when the card is removed.
+ */
+export const reviews = pgTable("reviews", {
+  id: id(),
+  tenantId: tenantId(),
+  membershipId: uuid("membership_id").notNull().unique(),
+  rating: integer("rating").notNull(),
+  body: text("body").notNull().default(""),
+  /** "Ana R.": saved when written, so a later name change or removal never shows more. */
+  displayName: text("display_name").notNull(),
+  status: text("status").$type<ReviewStatus>().notNull().default("pending"),
+  createdAt: createdAt(),
+  updatedAt: at("updated_at").notNull().defaultNow(),
+  reviewedAt: at("reviewed_at"),
+}, (t) => [
+  index("reviews_shop_status").on(t.tenantId, t.status, t.updatedAt),
+  check("reviews_rating", sql`${t.rating} between 1 and 5`),
+  check("reviews_status", sql`${t.status} in ('pending', 'approved', 'rejected')`),
   foreignKey({ columns: [t.tenantId, t.membershipId], foreignColumns: [memberships.tenantId, memberships.id] }).onDelete("cascade"),
 ]);
 

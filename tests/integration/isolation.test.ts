@@ -9,6 +9,7 @@ import { getCard } from "@/modules/loyalty/queries";
 import { issueRecovery } from "@/modules/customers/service";
 import { submitPayment } from "@/modules/billing/service";
 import { setShopImage } from "@/modules/media/service";
+import { saveMyReview } from "@/modules/reviews/service";
 import { freshDb, key, makeMember, makeShop, type TestDb } from "./helpers";
 
 let db: TestDb, a: Awaited<ReturnType<typeof makeShop>>, b: typeof a, ma: Awaited<ReturnType<typeof makeMember>>, mb: typeof ma;
@@ -26,11 +27,15 @@ beforeAll(async () => {
     await issueRecovery(s.staff, m.membershipId);
     await submitPayment({ tenantId: s.shop.id, userId: crypto.randomUUID() }, { planId: "pro", months: "1", method: "gcash", reference: "REF" + s.shop.id.slice(0, 8) }, await sharp({ create: { width: 8, height: 8, channels: 3, background: "#fff" } }).png().toBuffer());
     await setShopImage({ tenantId: s.shop.id, userId: crypto.randomUUID() }, "logo", await sharp({ create: { width: 8, height: 8, channels: 3, background: "#fff" } }).png().toBuffer());
+    await saveMyReview(m.walletId, m.membershipId, { rating: 5, body: "Good" });
+    await db.insert(schema.subscriptionAddons).values({ tenantId: s.shop.id, featureKey: "export" });
+    await db.insert(schema.tenantFeatures).values({ tenantId: s.shop.id, featureKey: "export", allowed: true, reason: "Private note" });
+    await db.insert(schema.featureInterest).values({ tenantId: s.shop.id, featureKey: "export" });
   }
 });
 
 describe("shop isolation", () => {
-  it("covers every shop-owned table", () => expect(owned.length).toBe(17));
+  it("covers every shop-owned table", () => expect(owned.length).toBe(21));
   it.each(owned.map((t) => [getTableName(t), t] as const))("%s: unfiltered read shows only own rows", async (_, t) => {
     const col = sql<string>`tenant_id`;
     const all = await db.select({ t: col }).from(t);
@@ -67,6 +72,13 @@ describe("shop isolation", () => {
   it("can't upgrade its own plan", async () => {
     await expect(withTenant(a.shop.id, (tx) => tx.update(schema.subscriptions).set({ endsAt: null }))).rejects.toThrow();
   });
+  it("can't give itself features, or read why an admin decided", async () => {
+    await expect(withTenant(a.shop.id, (tx) => tx.insert(schema.subscriptionAddons).values({ tenantId: a.shop.id, featureKey: "levels" }))).rejects.toThrow();
+    await expect(withTenant(a.shop.id, (tx) => tx.insert(schema.tenantFeatures).values({ tenantId: a.shop.id, featureKey: "levels", allowed: true, reason: "x" }))).rejects.toThrow();
+    await expect(withTenant(a.shop.id, (tx) => tx.insert(schema.planFeatures).values({ planId: "free", featureKey: "levels" }))).rejects.toThrow();
+    await expect(withTenant(a.shop.id, (tx) => tx.update(schema.plans).set({ priceCentavos: 1 }))).rejects.toThrow();
+    await expect(withTenant(a.shop.id, (tx) => tx.select({ r: schema.tenantFeatures.reason }).from(schema.tenantFeatures))).rejects.toThrow();
+  });
   it("restores full access after each transaction", async () => expect(await db.$count(schema.tenants)).toBe(2));
 });
 
@@ -76,6 +88,10 @@ describe("wallet isolation", () => {
     expect(card).toMatchObject({ balance: 10, rewards: [{ cost: 200 }, { cost: 400 }] });
     expect(card!.history).toHaveLength(1);
     expect(await withWallet(ma.walletId, (tx) => getCard(tx, mb.membershipId))).toBeNull();
+  });
+  it("sees only the plan of shops it holds cards from", async () => {
+    for (const t of [schema.subscriptions, schema.subscriptionAddons]) expect(await withWallet(ma.walletId, (tx) => tx.select({ t: t.tenantId }).from(t))).toEqual([{ t: a.shop.id }]);
+    expect(await withWallet(ma.walletId, (tx) => tx.select({ t: schema.tenantFeatures.tenantId }).from(schema.tenantFeatures))).toEqual([{ t: a.shop.id }]);
   });
   it("is read-only", async () => {
     await expect(withWallet(ma.walletId, (tx) => tx.update(schema.balances).set({ units: 999 }))).rejects.toThrow();

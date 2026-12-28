@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { brand } from "@/config/brand";
+import { LegalLinks } from "@/components/legal/legal-links";
 import { getT } from "@/i18n/server";
 import type { Role } from "../tour/steps";
 import { HelpMenu } from "./help-menu";
@@ -18,7 +19,7 @@ export async function AppShell({ role, home, place, nav, main, navLabel, search,
     <div className="min-h-dvh md:grid md:grid-cols-[15rem_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-dvh flex-col gap-5 overflow-y-auto border-r-2 border-[#15171c] p-4 md:flex">
         <Link href={home} className="block"><span className="block text-[15px]">{brand.name}</span><span className="block text-xl font-extrabold leading-tight">{place}</span></Link>
-        <SideNav items={nav} label={navLabel} footer={<div className="mt-4 border-t-2 pt-3">{out}</div>} />
+        <SideNav items={nav} label={navLabel} footer={<div className="mt-4 border-t-2 pt-3">{out}<LegalLinks className="px-3 text-[15px]" /></div>} />
       </aside>
       <div className="min-w-0">
         <header className="sticky top-0 z-30 border-b-2 border-[#15171c] bg-white">
@@ -32,7 +33,7 @@ export async function AppShell({ role, home, place, nav, main, navLabel, search,
         {banner && <div className="mx-auto max-w-5xl px-4 pt-5 sm:px-6">{banner}</div>}
         <main className="mx-auto max-w-5xl px-4 pb-28 pt-6 sm:px-6 md:pb-16">{children}</main>
       </div>
-      <BottomNav items={nav} main={main} label={navLabel} footer={<div className="mt-3 border-t-2 pt-2">{out}</div>} />
+      <BottomNav items={nav} main={main} label={navLabel} footer={<div className="mt-3 border-t-2 pt-2">{out}<LegalLinks className="px-3 text-[15px]" /></div>} />
     </div>
   );
 }

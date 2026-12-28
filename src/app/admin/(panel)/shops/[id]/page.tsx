@@ -11,9 +11,10 @@ import { peso } from "@/lib/numbers";
 import { shopDetail } from "@/modules/admin/service";
 import { disconnectDevice, resumeShop, suspendShop, unlockStaff } from "../../../actions";
 import { why } from "../../format";
+import { FeaturesTab } from "./features-tab";
 import { LookupForm, OwnerForm, PlanForm } from "./forms";
 
-const TABS = ["summary", "plan", "team", "support", "log"] as const;
+const TABS = ["summary", "plan", "features", "team", "support", "log"] as const;
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> };
 export default async function ShopPage({ params, searchParams }: Props) {
   const [t, d, det, { tab: rawTab }] = await Promise.all([getT(), dates(), params.then((p) => shopDetail(p.id).catch(() => null)), searchParams]);
@@ -52,13 +53,15 @@ export default async function ShopPage({ params, searchParams }: Props) {
       {tab === "plan" && (
         <div className="grid gap-9 md:grid-cols-2">
           <section className={section}><h2 className="text-xl font-extrabold">{h.planTitle}</h2><p>{h.planText}</p>
-            <PlanForm tenantId={shop.id} plans={det.plans.map((p) => ({ id: p.id, name: p.name }))} planId={sub?.planId ?? "free"} endsOn={sub?.endsAt ? new Date(sub.endsAt.getTime() + 8 * 3_600_000).toISOString().slice(0, 10) : ""} trial={!!sub?.isTrial} />
+            <PlanForm tenantId={shop.id} plans={det.plans.filter((p) => p.active || p.id === sub?.planId).map((p) => ({ id: p.id, name: p.name }))} planId={sub?.planId ?? "free"} endsOn={sub?.endsAt ? new Date(sub.endsAt.getTime() + 8 * 3_600_000).toISOString().slice(0, 10) : ""} trial={!!sub?.isTrial} />
           </section>
           <section className={section}><h2 className="text-xl font-extrabold">{h.payments}</h2>
-            {det.payments.length ? <ul className="divide-y">{det.payments.map((p) => <li key={p.id} className="flex flex-wrap justify-between gap-x-6 py-2.5"><span>{peso(p.amountCentavos)} · {h.paymentLine(p.planId, p.months, p.reference)}</span><span><b>{p.status}</b> · {d.day.format(p.createdAt)}</span></li>)}</ul> : <p>{h.noPayments}</p>}
+            {det.payments.length ? <ul className="divide-y">{det.payments.map((p) => <li key={p.id} className="flex flex-wrap justify-between gap-x-6 py-2.5"><span>{peso(p.amountCentavos)} · {p.kind === "addons" ? `${p.items.map((i) => i.name).join(", ")} · ref ${p.reference}` : h.paymentLine([p.planId, ...p.items.filter((i) => i.kind === "addon").map((i) => i.name)].join(" + "), p.months, p.reference)}</span><span><b>{p.status}</b> · {d.day.format(p.createdAt)}</span></li>)}</ul> : <p>{h.noPayments}</p>}
           </section>
         </div>
       )}
+
+      {tab === "features" && <FeaturesTab tenantId={shop.id} />}
 
       {tab === "team" && (
         <div className="grid gap-9 md:grid-cols-2">

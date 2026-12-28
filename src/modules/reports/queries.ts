@@ -7,8 +7,9 @@ import { AppError } from "@/lib/errors";
 import { localPhone } from "@/lib/phone";
 import { audit } from "@/modules/audit/service";
 import { getCard } from "@/modules/loyalty/queries";
+import { liveMember } from "@/modules/customers/live";
 import { getActiveProgram } from "@/modules/programs/queries";
-import { getEntitlements } from "@/modules/billing/entitlements";
+import { assertFeature, getEntitlements } from "@/modules/billing/entitlements";
 
 const ago = (days: number) => new Date(Date.now() - days * 86_400_000);
 /** Midnight in Manila, which is always UTC+8. */
@@ -21,7 +22,7 @@ export const overview = (tenantId: string) => withTenant(tenantId, async (tx) =>
   const perMember = tx.select({ id: ledgerEntries.membershipId, n: count().as("n") }).from(ledgerEntries).leftJoin(undo, eq(undo.reversesId, ledgerEntries.id)).where(entry("earn", ago(30))).groupBy(ledgerEntries.membershipId).as("m");
   const [visitors] = await tx.select({ all: count(), repeat: sql<number>`(count(*) filter (where ${perMember.n} > 1))::int` }).from(perMember);
   return {
-    members: await tx.$count(memberships, eq(memberships.tenantId, tenantId)),
+    members: await tx.$count(memberships, and(eq(memberships.tenantId, tenantId), liveMember())),
     today: await total("earn", manilaToday()),
     visits: await total("earn", ago(30)),
     redeemed: await total("redeem", ago(30)),
@@ -61,6 +62,7 @@ function customerQuery(tx: Tx, tenantId: string, f: CustomerFilter) {
   const match = q ? customerMatch(q) : undefined;
   const where = and(
     eq(memberships.tenantId, tenantId),
+    liveMember(),
     q ? (match ?? sql`false`) : undefined,
     f.inactiveDays ? lt(balances.lastEarnedAt, ago(f.inactiveDays)) : undefined,
     f.ready ? sql`${balances.units} >= (select min(${rewards.cost}) from ${rewards} where ${rewards.tenantId} = ${tenantId} and ${rewards.active})` : undefined,
@@ -78,7 +80,7 @@ export async function findCustomers(tx: Tx, tenantId: string, q: string, strict:
   if (!match) throw new AppError("input", "Type at least 2 letters or the last 4 digits.");
   return tx.select({ id: memberships.id, name: memberships.name, phone: memberships.phone, units: balances.units, last: balances.lastEarnedAt })
     .from(memberships).innerJoin(balances, eq(balances.membershipId, memberships.id))
-    .where(and(eq(memberships.tenantId, tenantId), match))
+    .where(and(eq(memberships.tenantId, tenantId), liveMember(), match))
     .orderBy(sql`${balances.lastEarnedAt} desc nulls last`, asc(memberships.name)).limit(8);
 }
 
@@ -89,7 +91,7 @@ export async function staffToday(tx: Tx, tenantId: string, staffId: string) {
   const [{ n }] = await tx.select({ n: count() }).from(ledgerEntries).leftJoin(undo, eq(undo.reversesId, ledgerEntries.id)).where(and(mine, eq(ledgerEntries.kind, "earn"), isNull(undo.id))) as [{ n: number }];
   const recent = await tx.select({ id: memberships.id, name: memberships.name, phone: memberships.phone, at: sql<Date>`max(${ledgerEntries.createdAt})` })
     .from(ledgerEntries).innerJoin(memberships, eq(memberships.id, ledgerEntries.membershipId))
-    .where(and(mine, sql`${ledgerEntries.kind} in ('earn', 'redeem')`)).groupBy(memberships.id, memberships.name, memberships.phone)
+    .where(and(mine, liveMember(), sql`${ledgerEntries.kind} in ('earn', 'redeem')`)).groupBy(memberships.id, memberships.name, memberships.phone)
     .orderBy(sql`max(${ledgerEntries.createdAt}) desc`).limit(5);
   return { visits: n, recent };
 }
@@ -101,6 +103,7 @@ export const customers = (tenantId: string, f: CustomerFilter) => withTenant(ten
 const isoDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }); // 2026-12-22
 /** Every customer matching the filter, as spreadsheet rows. Logged, because it hands over personal data. */
 export const exportCustomers = (tenantId: string, f: CustomerFilter, actor: string) => withTenant(tenantId, async (tx) => {
+  await assertFeature(tx, tenantId, "export");
   const [rows, program] = await Promise.all([customerQuery(tx, tenantId, f), getActiveProgram(tx, tenantId)]);
   await audit(tx, tenantId, actor, "customers.exported", { count: rows.length, search: f.search ?? null, inactiveDays: f.inactiveDays ?? null });
   return [

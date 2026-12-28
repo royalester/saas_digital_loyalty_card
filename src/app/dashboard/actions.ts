@@ -7,7 +7,9 @@ import type { Dict } from "@/i18n";
 import { getT } from "@/i18n/server";
 import { run, type Result } from "@/lib/action";
 import { localPhone } from "@/lib/phone";
+import { removeCustomer as eraseCustomer, setCustomerOffers } from "@/modules/customers/service";
 import { reverseByOwner } from "@/modules/loyalty/service";
+import { decideReview } from "@/modules/reviews/service";
 import { findCustomers } from "@/modules/reports/queries";
 import { requireOwner, signOutOwner } from "@/lib/owner-session";
 import { AppError } from "@/lib/errors";
@@ -15,6 +17,8 @@ import { limit } from "@/lib/rate-limit";
 import * as billing from "@/modules/billing/service";
 import * as media from "@/modules/media/service";
 import * as owners from "@/modules/owners/service";
+import { FEATURES } from "@/config/features";
+import { saveInterest } from "@/modules/features/service";
 import { addStaff, createPairing, revokeDevice } from "@/modules/staff/service";
 
 export type FormState = Result<string> | null;
@@ -72,8 +76,16 @@ export async function sendPayment(_: FormState, f: FormData): Promise<FormState>
   return save((m) => m.paymentSent, async (o) => {
     await limit("payment", o.tenantId, 10, 3600);
     const proof = f.get("proof");
-    await billing.submitPayment(o, Object.fromEntries(f), proof instanceof File ? new Uint8Array(await proof.arrayBuffer()) : new Uint8Array());
+    await billing.submitPayment(o, { ...Object.fromEntries(f), addons: f.getAll("addons") }, proof instanceof File ? new Uint8Array(await proof.arrayBuffer()) : new Uint8Array());
   });
+}
+
+export async function interested(key: string): Promise<Result<string>> {
+  const o = await requireOwner();
+  const t = await getT();
+  const r = await run(async () => { await saveInterest(o, z.enum(FEATURES).parse(key)); return t.features.owner.thanks; });
+  if (r.ok) revalidatePath("/dashboard", "layout");
+  return r;
 }
 
 /** The search at the top of every owner page. Owners see full numbers: they are the shop's own records. */
@@ -89,3 +101,8 @@ export async function findCustomer(q: string) {
 /** An owner correcting a mistake, with a reason, like a manager at the counter. */
 export const undoEntry = async (membershipId: string, entryId: string, reason: string) => save((m) => m.undone, (o) =>
   reverseByOwner(o, { membershipId: id.parse(membershipId), entryId: id.parse(entryId), reason: String(reason).slice(0, 200), idempotencyKey: crypto.randomUUID() }));
+
+/** A customer's privacy request, handled by the owner. Both are saved in the shop's activity log. */
+export const removeCustomer = async (membershipId: string, reason: string) => save((m) => m.customerRemoved, (o) => eraseCustomer(o, id.parse(membershipId), String(reason).slice(0, 200)));
+export const customerOffers = async (membershipId: string, on: boolean) => save((m) => (on ? m.offersOn : m.offersOff), (o) => setCustomerOffers(o, id.parse(membershipId), on === true));
+export const reviewDecision = async (reviewId: string, show: boolean) => save((m) => (show ? m.reviewShown : m.reviewHidden), (o) => decideReview(o, id.parse(reviewId), show === true));

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LegalLinks } from "@/components/legal/legal-links";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { LangSwitch } from "@/components/ui/lang-switch";
 import { brand } from "@/config/brand";
@@ -28,8 +29,8 @@ export default async function Home() {
       <section className="border-t-2 pt-5"><h2 className="mb-3 text-xl font-extrabold">{t.home.howTitle}</h2>
         <ol className="grid gap-3">{t.home.how.map((s, i) => <li key={s} className="flex items-start gap-3 text-lg"><span className="grid size-8 flex-none place-content-center bg-[#ffd52e] font-extrabold">{i + 1}</span>{s}</li>)}</ol>
       </section>
-      <p className="flex flex-wrap gap-x-5 gap-y-2"><Link className="inline-flex min-h-12 items-center gap-1.5 font-bold underline" href="/help"><Icon name="help" />{t.common.help}</Link>
-        {local && <Link className="inline-flex min-h-12 items-center font-bold underline" href="/demo">{t.home.sample}</Link>}</p>
+      <div className="flex flex-wrap gap-x-5"><LegalLinks />
+        {local && <Link className="inline-flex min-h-12 items-center font-bold underline underline-offset-4" href="/demo">{t.home.sample}</Link>}</div>
     </main>
   );
 }

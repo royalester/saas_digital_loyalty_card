@@ -3,6 +3,7 @@ import { systemDb, type Tx } from "@/db/client";
 import { staff, staffDevices, tenants } from "@/db/schema";
 import { withTenant } from "@/db/with-tenant";
 import { AppError } from "@/lib/errors";
+import { assertCanAddStaff } from "@/modules/billing/entitlements";
 import { checkPin, hashPin, hashSecret, newSecret } from "@/lib/tokens";
 
 export type Actor = { tenantId: string; staffId: string; deviceId: string };
@@ -12,6 +13,7 @@ const LOCK_MINUTES = 15;
 export async function addStaff(tenantId: string, input: { name: string; pin: string; role?: "staff" | "manager" }) {
   const pinHash = await hashPin(input.pin);
   return withTenant(tenantId, async (tx) => {
+    await assertCanAddStaff(tx, tenantId);
     const [s] = await tx.insert(staff).values({ tenantId, name: input.name.trim(), role: input.role ?? "staff", pinHash }).returning({ id: staff.id });
     return s!.id;
   });

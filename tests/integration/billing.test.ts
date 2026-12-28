@@ -43,8 +43,11 @@ describe("sending a payment", () => {
     await pay(await makeShop("cafe"), "AB-12 34");
     await expect(pay(await makeShop("cafe"), "ab1234")).rejects.toMatchObject({ code: "payment_duplicate" });
   });
-  it.each([[{ months: "2" }, "Choose how many months."], [{ planId: "free" }, "Choose a plan."], [{ reference: "12" }, "Enter the reference number from your receipt."], [{ method: "cash" }, "Choose how you paid."]])("refuses %j", async (bad, message) => {
+  it.each([[{ months: "2" }, "Choose how many months."], [{ reference: "12" }, "Enter the reference number from your receipt."], [{ method: "cash" }, "Choose how you paid."]])("refuses %j", async (bad, message) => {
     await expect(pay(await makeShop("cafe"), "3000" + Math.random(), bad)).rejects.toMatchObject({ name: "ZodError", issues: [expect.objectContaining({ message })] });
+  });
+  it("sells only paid plans that are on sale", async () => {
+    for (const planId of ["free", "nope", ""]) await expect(pay(await makeShop("cafe"), "3000" + Math.random(), { planId })).rejects.toMatchObject({ message: "Choose a plan." });
   });
   it("is invisible to other shops, and owners can't approve their own", async () => {
     const [a, b] = [await makeShop("cafe"), await makeShop("cafe")];
@@ -75,7 +78,7 @@ describe("approving", () => {
     const trialEnd = (await sub(s.shop.id)).endsAt!;
     await pay(s, "6000", { planId: "pro", months: "1" });
     const [p] = await db.select().from(schema.paymentSubmissions).where(eq(schema.paymentSubmissions.tenantId, s.shop.id));
-    expect((await approvePayment(boss.userId, p!.id)).toISOString()).toBe(addMonths(trialEnd, 1).toISOString());
+    expect((await approvePayment(boss.userId, p!.id))!.toISOString()).toBe(addMonths(trialEnd, 1).toISOString());
   });
   it("lets a rejected receipt be sent again, and the owner sees why", async () => {
     const s = await makeShop("cafe");
