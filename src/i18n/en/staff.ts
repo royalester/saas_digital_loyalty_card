@@ -34,6 +34,8 @@ export const staff = {
   give: (reward: string) => `Give ${reward}`,
   giveTitle: (reward: string) => `Give ${reward}?`,
   giveText: (cost: number, kind: Kind) => `This uses ${cost} ${unit(kind, cost)} from the card.`,
+  giveKeep: (kind: Kind) => `The ${kind} stay on the card.`,
+  giveLast: (cost: number, kind: Kind) => `This uses ${cost} ${unit(kind, cost)} and starts the card again.`,
   given: (reward: string) => `${reward} given`,
   added: (n: number, kind: Kind, name: string) => `Added ${n} ${unit(kind, n)} for ${name}`,
   balanceNow: (kind: Kind) => `${kind === "points" ? "Points" : "Stamps"} now`,

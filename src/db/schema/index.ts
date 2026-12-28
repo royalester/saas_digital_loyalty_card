@@ -4,6 +4,8 @@ import {
 } from "drizzle-orm/pg-core";
 
 import type { FeatureCopy, FeatureKey } from "../../config/features";
+import type { Reminder } from "../../config/reminders";
+import type { ShopInfo } from "../../config/shop-info";
 
 const bytes = customType<{ data: Uint8Array; driverData: Uint8Array }>({ dataType: () => "bytea" });
 const id = () => uuid("id").primaryKey().defaultRandom();
@@ -94,6 +96,10 @@ export const tenants = pgTable("tenants", {
   shopType: text("shop_type").notNull(),
   themeId: text("theme_id").notNull().default("karatula"),
   themeOptions: jsonb("theme_options").$type<ThemeOptions>().notNull().default({}),
+  /** Price list, hours and contacts, all public. */
+  info: jsonb("info").$type<ShopInfo>().notNull().default({}),
+  /** When to remind quiet customers, and what to say. Empty = the usual settings. */
+  reminder: jsonb("reminder").$type<Partial<Reminder>>().notNull().default({}),
   /** Set by Konek+ admins. Cards stay visible; staff actions and new sign-ups stop. */
   suspendedAt: at("suspended_at"),
   suspendReason: text("suspend_reason"),
@@ -377,6 +383,10 @@ export const balances = pgTable("balances", {
   tenantId: tenantId(),
   units: integer("units").notNull().default(0),
   lastEarnedAt: at("last_earned_at"),
+  /** Rewards already given on this round of the card without using stamps. Worked out from the history: see claimedNow. */
+  claimed: jsonb("claimed").$type<string[]>().notNull().default([]),
+  /** When the owner last opened a reminder text for this customer. */
+  remindedAt: at("reminded_at"),
 }, (t) => [
   check("balances_not_negative", sql`${t.units} >= 0`),
   index("balances_last_earned").on(t.tenantId, t.lastEarnedAt),

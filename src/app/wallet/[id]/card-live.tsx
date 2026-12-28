@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Qr } from "@/components/qr";
 import { Themed } from "@/components/themed";
@@ -18,10 +19,11 @@ type Install = Event & { prompt: () => Promise<void> };
 const EVERY = 5000;
 
 /** Checks for new stamps while the card is on screen and keeps the QR code fresh. */
-export function CardLive({ initial, fresh, privacy }: { initial: Data; fresh: boolean; privacy?: ReactNode }) {
+export function CardLive({ initial, fresh, away, privacy }: { initial: Data; fresh: boolean; away?: string; privacy?: ReactNode }) {
   const t = useT();
   const c = t.customer.card;
   const dates = useDates();
+  const router = useRouter();
   const [data, setData] = useState(initial);
   const [added, setAdded] = useState(0);
   const [flash, setFlash] = useState<string | null>(null);
@@ -31,6 +33,8 @@ export function CardLive({ initial, fresh, privacy }: { initial: Data; fresh: bo
   const [install, setInstall] = useState<Install | null>(null);
   const balance = useRef(initial.view.balance);
   const ready = useRef(new Set(initial.view.ready.map((r) => r.id)));
+  // A first visit opens reviews and a return ends the away note. Both come from the server, so the page is fetched again once.
+  const stale = useRef(!!away || !initial.view.log.length);
   const [won, setWon] = useState<string | null>(null);
 
   useEffect(() => {
@@ -48,6 +52,7 @@ export function CardLive({ initial, fresh, privacy }: { initial: Data; fresh: bo
           if (stop) return;
           const gained = next.view.balance - balance.current;
           if (gained !== 0) setAdded(Math.max(0, gained));
+          if (gained > 0 && stale.current) { stale.current = false; router.refresh(); }
           if (gained > 0) setFlash(t.customer.card.added(gained, next.view.kind));
           const newly = next.view.ready.find((r) => !ready.current.has(r.id));
           if (newly) setWon(newly.name);
@@ -68,7 +73,7 @@ export function CardLive({ initial, fresh, privacy }: { initial: Data; fresh: bo
     addEventListener("online", load);
     addEventListener("offline", lost);
     return () => { stop = true; clearTimeout(timer); document.removeEventListener("visibilitychange", load); removeEventListener("online", load); removeEventListener("offline", lost); };
-  }, [initial.view.id, t]);
+  }, [initial.view.id, t, router]);
 
   useEffect(() => {
     if (!flash) return;
@@ -109,6 +114,7 @@ export function CardLive({ initial, fresh, privacy }: { initial: Data; fresh: bo
           </div>
         </section>
       )}
+      {away && !flash && data.view.balance === initial.view.balance && <p className="m-3 flex items-start gap-2 border-2 border-[#15171c] p-3 font-bold" data-testid="away-note"><Icon name="bell" />{away}</p>}
       {won && !open && (
         <p role="status" className="m-3 flex items-start gap-2 bg-[#ffd52e] p-4 text-lg font-extrabold"><Icon name="party" className="size-7" /><span className="flex-1">{c.celebrate(won)}</span>
           <button type="button" aria-label={t.common.close} className="grid size-12 flex-none cursor-pointer place-content-center" onClick={() => setWon(null)}><Icon name="x" /></button></p>
@@ -129,15 +135,15 @@ export function CardLive({ initial, fresh, privacy }: { initial: Data; fresh: bo
       <section data-tour="rewards">
         <h2 className="mb-2 text-2xl font-extrabold">{c.rewards}</h2>
         <ul className="divide-y-2 border-y-2">{view.rewards.map((r) => {
-          const isReady = view.balance >= r.cost;
+          const isReady = r.state === "ready";
           const left = r.cost - view.balance;
           return (
             <li key={r.id} className="grid gap-2 py-3">
               <div className="flex items-start justify-between gap-3">
                 <span><b className="text-lg">{r.name}</b>{r.details && <span className="block text-[15px] text-[#4b4f59]">{r.details}</span>}</span>
-                <span className="flex-none text-right">{isReady ? <Badge tone="green">{c.ready}</Badge> : <span className="text-[15px]">{c.cost(r.cost, kind)}</span>}</span>
+                <span className="flex-none text-right">{isReady ? <Badge tone="green">{c.ready}</Badge> : r.state === "claimed" ? <Badge tone="dark">{c.gotThis}</Badge> : <span className="text-[15px]">{view.along ? c.at(r.cost, kind) : c.cost(r.cost, kind)}</span>}</span>
               </div>
-              {isReady ? <button type="button" className={solid} onClick={() => { setReward(r.id); setWon(null); scrollTo(0, 0); }}><Icon name="gift" />{c.show}: {r.name}</button> : (<>
+              {isReady ? <button type="button" className={solid} onClick={() => { setReward(r.id); setWon(null); scrollTo(0, 0); }}><Icon name="gift" />{c.show}: {r.name}</button> : r.state === "claimed" ? <p className="text-[15px]">{c.comesBack}</p> : (<>
                 <div className="h-3 border-2 border-[#15171c] bg-white" aria-hidden="true"><div className="h-full bg-[#15171c]" style={{ width: `${Math.min(100, (view.balance / r.cost) * 100)}%` }} /></div>
                 <p className="text-[15px]">{c.toGo(left, kind)}</p>
               </>)}
@@ -150,7 +156,7 @@ export function CardLive({ initial, fresh, privacy }: { initial: Data; fresh: bo
         {view.log.length ? <ul className="divide-y border-y">{view.log.map((e) => (
           <li key={e.id} className="flex min-h-12 items-center justify-between gap-3 py-2">
             <span><b>{e.kind === "redeem" ? c.claimed : e.kind === "expire" ? c.expired : c.visit}</b>{e.what && <span className="text-[#4b4f59]"> · {e.what}</span>}<span className="block text-[15px] text-[#4b4f59]">{dates.day.format(new Date(e.at))}</span></span>
-            <b className="tabular-nums">{e.units > 0 ? c.earned(e.units, kind) : `${e.units}`}</b>
+            <b className="tabular-nums">{e.units > 0 ? c.earned(e.units, kind) : e.units || ""}</b>
           </li>
         ))}</ul> : <p>{c.noVisits}</p>}
       </section>

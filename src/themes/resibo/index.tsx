@@ -17,7 +17,7 @@ const Slip = ({ shop, left, right, children }: { shop: ShopView; left: string; r
 const Boxes = ({ view, cost, added }: { view: CardView; cost: number; added: number }) => (
   <div className="box">
     {Array.from({ length: cost }, (_, i) => {
-      if (i >= view.balance) return <div key={i}>{i + 1}</div>;
+      if (i >= view.balance) return <div key={i}>{view.along && view.milestones.includes(i + 1) ? <b>LIBRE</b> : i + 1}</div>;
       const [d = "OK", m] = (view.marks[i] ?? "OK").split(" ");
       return <div key={i}><div className={`ink ${i >= view.balance - added ? "press" : ""}`} style={{ rotate: `${tilt[i % 8]}deg` }}>{d}{m && <br />}{m}</div></div>;
     })}
@@ -32,7 +32,7 @@ export const resibo: Theme = {
     <Slip shop={shop} left="New customer slip"><div className="frm">{children}</div><div className="tear" /><p className="note">{rule}.<br />No app. No paper to lose.</p></Slip>
   ),
   Card: ({ view, qr, added }) => {
-    const cost = view.goal?.cost ?? 8;
+    const cost = view.size || 8;
     const ready = view.ready.at(-1);
     return (
       <Slip shop={view.shop} left={view.customer} right={`No. ${view.cardNo}`}>
@@ -50,7 +50,7 @@ export const resibo: Theme = {
   Reward: ({ view, reward }) => (
     <Slip shop={view.shop} left="Claim stub" right={`No. ${view.cardNo}`}>
       <div className="lib">LIBRE</div><h1>{reward.name}</h1><p>{reward.details}</p>
-      <table><tbody><tr><td>{view.kind === "stamps" ? "Stamps" : "Points"} used</td><td>{reward.cost}</td></tr><tr><td>You have</td><td>{view.balance}</td></tr></tbody></table>
+      <table><tbody><tr><td>{view.kind === "stamps" ? "Stamps" : "Points"} used</td><td>{reward.spends}</td></tr><tr><td>You have</td><td>{view.balance}</td></tr></tbody></table>
       <div className="tear" /><p className="note">Show your card to the staff to claim this.</p>
     </Slip>
   ),

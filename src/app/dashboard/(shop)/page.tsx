@@ -50,6 +50,11 @@ export default async function Overview({ searchParams }: { searchParams: Promise
           </li>))}</ul>
       </section>
       <section className="grid gap-4 md:grid-cols-2">
+        {o.due > 0 && <div className="border-2 border-[#15171c] p-5 md:col-span-2" data-testid="home-reminders">
+          <h2 className="text-2xl font-extrabold leading-tight">{t.shop.reminders.home(o.due)}</h2>
+          <p className="my-2">{t.shop.reminders.homeText(o.dueDays)}</p>
+          <Link className="inline-flex min-h-12 items-center gap-1.5 font-bold underline" href="/dashboard/reminders"><Icon name="bell" />{t.shop.reminders.title}<Icon name="chevron" /></Link>
+        </div>}
         <div className="bg-[#ffd52e] p-5">
           <h2 className="text-2xl font-extrabold leading-tight">{o.lapsed ? h.lapsed(o.lapsed) : h.noLapsed}</h2>
           <p className="my-2">{o.lapsed ? h.lapsedText : h.noLapsedText}</p>

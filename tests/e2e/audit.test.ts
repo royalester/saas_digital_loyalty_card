@@ -10,11 +10,11 @@ import { confirmDialog, findAtCounter, newPage, pin } from "./helpers";
  */
 type Result = { plan: string; who: string; feature: string; state: string };
 const SETUP = {
-  free: { price: "Free", has: [] as string[], staff: 2 },
-  starter: { price: "₱399 / month", has: ["designs"], staff: 5 },
-  pro: { price: "₱799 / month", has: ["designs", "reviews", "levels", "export"], staff: null },
+  free: { price: "Free", has: ["along", "reminders", "details"], staff: 2 },
+  starter: { price: "₱399 / month", has: ["designs", "along", "reminders", "details"], staff: 5 },
+  pro: { price: "₱799 / month", has: ["designs", "reviews", "levels", "export", "along", "reminders", "details"], staff: null },
 };
-const ALL = ["designs", "reviews", "levels", "export"];
+const ALL = ["designs", "reviews", "levels", "export", "along", "reminders", "details"];
 
 test("every feature on every plan, and nothing switched off in Settings", async ({ browser }) => {
   test.setTimeout(420_000);
@@ -48,7 +48,7 @@ test("every feature on every plan, and nothing switched off in Settings", async 
 
   // What a fresh setup ships with, as the super admin sees it.
   plan = "as shipped";
-  await check("admin", "all four features are on", async () => {
+  await check("admin", "every feature is on", async () => {
     await boss.goto("/admin/settings");
     for (const f of ALL) await expect(boss.getByTestId(`feature-${f}`).getByText("On", { exact: true })).toBeVisible({ timeout: 5000 });
     await expect(boss.getByText("Off everywhere", { exact: true })).toHaveCount(0);
@@ -58,7 +58,7 @@ test("every feature on every plan, and nothing switched off in Settings", async 
     const card = boss.getByTestId(`plan-${id}`);
     await expect(card).toContainText(want.price);
     await card.getByText("Edit", { exact: true }).click();
-    const names = { designs: /All card designs/, reviews: /Customer reviews/, levels: /Customer levels/, export: /Customer list download/ };
+    const names = { designs: /All card designs/, reviews: /Customer reviews/, levels: /Customer levels/, export: /Customer list download/, along: /Rewards along the way/, reminders: /Customer reminders/, details: /Shop details/ };
     for (const f of ALL) expect(await card.getByRole("checkbox", { name: names[f as keyof typeof names] }).isChecked(), f).toBe(want.has.includes(f));
   });
   const shops: Record<string, string> = {};
@@ -117,7 +117,7 @@ test("every feature on every plan, and nothing switched off in Settings", async 
 
     // ---- Owner: set up the shop
     await check("owner", "every menu page opens", async () => {
-      for (const path of ["", "/customers", "/rewards", "/design", "/team", "/reviews", "/billing"]) {
+      for (const path of ["", "/customers", "/rewards", "/design", "/team", "/reviews", "/details", "/reminders", "/billing"]) {
         expect((await owner.goto("/dashboard" + path))!.status(), path).toBe(200);
         await expect(owner.getByRole("heading", { level: 1 }).first(), path).toBeVisible();
       }
@@ -135,8 +135,9 @@ test("every feature on every plan, and nothing switched off in Settings", async 
       await saved(owner, "Saved. New visits use these settings.");
     });
     await check("owner", "add and remove a reward", async () => {
-      await owner.getByLabel("Reward", { exact: true }).fill(`Prize ${round}`);
-      await owner.getByLabel("Cost in points").fill("15000");
+      const add = owner.locator("form", { has: owner.getByRole("button", { name: "Add reward" }) });
+      await add.getByLabel("Reward", { exact: true }).fill(`Prize ${round}`);
+      await add.getByLabel("Cost in points").fill("15000");
       await owner.getByRole("button", { name: "Add reward" }).click();
       const row = owner.locator("li", { hasText: `Prize ${round}` });
       await expect(row).toBeVisible();

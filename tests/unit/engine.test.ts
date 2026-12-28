@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { shopTemplates } from "@/config/shop-templates";
 import { toCentavos, toMilli } from "@/lib/numbers";
 import { normalizePhone } from "@/lib/phone";
-import { computeEarn, pickTier, unitsToExpire, type Lot } from "@/modules/programs/engine";
+import { computeEarn, pickTier, unitsToExpire, type Lot, claimedNow, rewardStates } from "@/modules/programs/engine";
 import { programConfig } from "@/modules/programs/schema";
 
 const laundry = shopTemplates.laundry.program;
@@ -43,4 +43,25 @@ describe("input parsing", () => {
   it.each(["", "abc", "-5", "1.234", "1e5"])("rejects amount %j", (s) => expect(() => toCentavos(s)).toThrow());
   it.each(["0917 555 0142", "9175550142", "+63 917 555 0142", "63917-555-0142"])("normalises %s", (s) => expect(normalizePhone(s)).toBe("+639175550142"));
   it.each(["0217555014", "12345", "091755501420"])("rejects phone %s", (s) => expect(() => normalizePhone(s)).toThrow());
+});
+
+describe("rewards along the way", () => {
+  const list = [{ id: "wash", cost: 5 }, { id: "conditioner", cost: 10 }];
+  const show = (balance: number, along: boolean, claimed: string[] = []) => rewardStates(list, balance, along, claimed).map((r) => `${r.state} ${r.spends}`);
+  it("keeps the stamps at each stop and uses them on the last", () => {
+    expect([show(4, true), show(5, true), show(9, true, ["wash"]), show(10, true, ["wash"])]).toEqual([["waiting 0", "waiting 10"], ["ready 0", "waiting 10"], ["claimed 0", "waiting 10"], ["claimed 0", "ready 10"]]);
+    expect(show(10, false, ["wash"])).toEqual(["ready 5", "ready 10"]); // the usual way
+    expect(rewardStates(list.slice(0, 1), 5, true, ["wash"])[0]).toMatchObject({ state: "ready", spends: 5 }); // a lone reward never gets stuck
+  });
+  it("reads this round's rewards from the history", () => {
+    const at = new Date(0);
+    const e = (id: string, kind: "earn" | "redeem" | "expire" | "reverse", units: number, minute: number, extra = {}) => ({ id, kind, units, reversesId: null, rewardId: kind === "redeem" ? id : null, createdAt: new Date(at.getTime() + minute * 60_000), ...extra });
+    const start = [e("a", "earn", 5, 1), e("wash", "redeem", 0, 2)];
+    expect(claimedNow(start)).toEqual(["wash"]);
+    expect(claimedNow([...start, e("u", "reverse", 0, 3, { reversesId: "wash" })])).toEqual([]);
+    expect(claimedNow([...start, e("b", "earn", 5, 3), e("conditioner", "redeem", -10, 4)])).toEqual([]);
+    // Everything expired, then a new visit at the same moment: a fresh start.
+    expect(claimedNow([...start, e("n", "earn", 1, 9), e("x", "expire", -5, 9)])).toEqual([]);
+    expect(claimedNow([...start, e("n", "earn", 3, 8), e("x", "expire", -5, 9)])).toEqual(["wash"]);
+  });
 });

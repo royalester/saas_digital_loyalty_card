@@ -7,3 +7,4 @@ export { admin } from "./fil/admin";
 export { legal } from "./fil/legal";
 export { reviews } from "./fil/reviews";
 export { features } from "./fil/features";
+export { shop } from "./fil/shop";

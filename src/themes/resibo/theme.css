@@ -1,4 +1,5 @@
-.resibo { background: #2447b5; }
+/* A long receipt's tilted pink copy must not widen the page. */
+.resibo { background: #2447b5; overflow-x: clip; }
 .resibo .scr { color: #191b20; font: 15px/1.5 var(--r-mono), ui-monospace, monospace; overflow: visible; padding: 16px 14px 22px; }
 .resibo .scr::before, .resibo .pap {
   mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / 14px 51% repeat-x,

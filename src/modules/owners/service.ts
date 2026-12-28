@@ -1,13 +1,15 @@
 import { and, eq, isNull, ne } from "drizzle-orm";
+import { REMINDER_DAYS, REMINDER_TEXT, type Reminder } from "@/config/reminders";
 import { z } from "zod";
 import { systemDb } from "@/db/client";
-import { branches, rewards, staff, staffDevices, tenants, tenantUsers, tiers } from "@/db/schema";
+import { balances, branches, rewards, staff, staffDevices, tenants, tenantUsers, tiers } from "@/db/schema";
 import { withTenant } from "@/db/with-tenant";
 import { AppError } from "@/lib/errors";
 import { toCentavos, toMilli } from "@/lib/numbers";
 import { hashPin } from "@/lib/tokens";
 import { audit } from "@/modules/audit/service";
 import { programConfig, type ProgramConfig } from "@/modules/programs/schema";
+import { getActiveProgram } from "@/modules/programs/queries";
 import { saveProgram } from "@/modules/programs/service";
 import { assertFeature, getEntitlements, hasFeature } from "@/modules/billing/entitlements";
 import { baseTheme, themes } from "@/themes/ids";
@@ -25,11 +27,11 @@ export async function shopsOf(userId: string) {
 const programForm = z.object({
   type: z.enum(["visit_stamp", "quantity_stamp", "spend_points"]),
   stampsPerVisit: z.string().default("1"), unitLabel: z.string().default(""), perStamp: z.string().default(""), maxQuantity: z.string().default(""),
-  pesoPerPoint: z.string().default(""), maxPeso: z.string().default(""), minMinutesBetween: z.string().default("0"), expiryDays: z.string().default(""),
+  pesoPerPoint: z.string().default(""), maxPeso: z.string().default(""), minMinutesBetween: z.string().default("0"), expiryDays: z.string().default(""), along: z.string().default(""),
 });
 export function parseProgramForm(raw: Record<string, unknown>): ProgramConfig {
   const f = programForm.parse(raw);
-  const shared = { minMinutesBetween: count(0, 10_080, "Minutes between visits").parse(f.minMinutesBetween || "0"), expiryDays: f.expiryDays.trim() ? count(1, 3650, "Expiry days").parse(f.expiryDays) : null };
+  const shared = { minMinutesBetween: count(0, 10_080, "Minutes between visits").parse(f.minMinutesBetween || "0"), expiryDays: f.expiryDays.trim() ? count(1, 3650, "Expiry days").parse(f.expiryDays) : null, along: f.along === "on" };
   if (f.type === "visit_stamp") return programConfig.parse({ type: f.type, stampsPerVisit: count(1, 20, "Stamps per visit").parse(f.stampsPerVisit), ...shared });
   const [per, max] = f.type === "quantity_stamp" ? [toMilli(f.perStamp), toMilli(f.maxQuantity)] : [toCentavos(f.pesoPerPoint), toCentavos(f.maxPeso)];
   if (per < 1) throw new AppError("input", "The amount needed must be more than zero.");
@@ -39,13 +41,24 @@ export function parseProgramForm(raw: Record<string, unknown>): ProgramConfig {
   return programConfig.parse({ type: f.type, unitLabel: f.unitLabel, milliPerStamp: per, maxMilli: max, ...shared });
 }
 export const updateProgram = (o: Owner, config: ProgramConfig) => withTenant(o.tenantId, async (tx) => {
-  const saved = await saveProgram(tx, o.tenantId, config);
-  await audit(tx, o.tenantId, by(o), "program.saved", { type: config.type, version: saved.version });
+  // Without the feature the form leaves this choice out, so the saved one stays for when it's back.
+  const along = (await hasFeature(tx, o.tenantId, "along")) ? config.along : (await getActiveProgram(tx, o.tenantId)).config.along;
+  const saved = await saveProgram(tx, o.tenantId, { ...config, along });
+  await audit(tx, o.tenantId, by(o), "program.saved", { type: config.type, along, version: saved.version });
 });
 
 export const rewardInput = z.object({ name: z.string().trim().min(2, "Enter the reward's name.").max(40), details: z.string().trim().max(80).default(""), cost: count(1, 100_000, "Cost") });
 export const addReward = (o: Owner, raw: unknown) => withTenant(o.tenantId, async (tx) => {
   await tx.insert(rewards).values({ ...rewardInput.parse(raw), tenantId: o.tenantId });
+});
+/** Changed in place, so a customer who already claimed it on this round isn't offered it again. */
+export const updateReward = (o: Owner, id: string, raw: unknown) => withTenant(o.tenantId, async (tx) => {
+  const next = rewardInput.parse(raw);
+  const mine = and(eq(rewards.tenantId, o.tenantId), eq(rewards.id, id), eq(rewards.active, true));
+  const [old] = await tx.select({ name: rewards.name, details: rewards.details, cost: rewards.cost }).from(rewards).where(mine);
+  if (!old) throw new AppError("reward_missing", "This reward is no longer available.");
+  await tx.update(rewards).set(next).where(mine);
+  await audit(tx, o.tenantId, by(o), "reward.changed", { rewardId: id, from: old, to: next });
 });
 /** Rewards are retired, not deleted, because past redemptions point to them. */
 export const retireReward = (o: Owner, id: string) => withTenant(o.tenantId, async (tx) => {
@@ -96,3 +109,17 @@ export async function resetPin(o: Owner, id: string, pin: string) {
     await audit(tx, o.tenantId, by(o), "staff.pin_reset", { staffId: id });
   });
 }
+
+const reminderInput = z.object({ on: z.string().optional(), days: count(REMINDER_DAYS.min, REMINDER_DAYS.max, "Days"), text: z.string().trim().max(300, "Keep the message under 300 characters.").default("") });
+export const saveReminder = (o: Owner, raw: unknown) => withTenant(o.tenantId, async (tx) => {
+  const f = reminderInput.parse(raw);
+  await assertFeature(tx, o.tenantId, "reminders");
+  // The usual message isn't saved, so a shop that never changed it gets later improvements.
+  const reminder: Partial<Reminder> = { on: f.on === "on", days: f.days, ...(f.text && f.text !== REMINDER_TEXT && { text: f.text }) };
+  await tx.update(tenants).set({ reminder }).where(eq(tenants.id, o.tenantId));
+});
+/** Takes the customer off the list until they visit and go quiet again. */
+export const markReminded = (o: Owner, membershipId: string) => withTenant(o.tenantId, async (tx) => {
+  await assertFeature(tx, o.tenantId, "reminders");
+  await tx.update(balances).set({ remindedAt: new Date() }).where(and(eq(balances.tenantId, o.tenantId), eq(balances.membershipId, membershipId)));
+});

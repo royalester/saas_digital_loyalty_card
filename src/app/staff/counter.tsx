@@ -136,7 +136,7 @@ export function Counter({ shop, slug, person, managers, today }: { shop: string;
     act(() => giveUnits({ membershipId: view.id, key: key.current, amount: ask ? amount : "", manager: m }), (d) => finished(s.added(d.units, view.kind, view.customer), d.card));
   const needsApproval = error?.code === "needs_approval" || manager;
   const entry = (e: StaffCard["view"]["log"][number]) =>
-    `${dates.dayTime.format(new Date(e.at))} · ${e.kind === "redeem" ? t.customer.card.claimed : t.customer.card.visit}${e.what ? ` · ${e.what}` : ""} · ${e.units > 0 ? "+" : ""}${e.units}`;
+    `${dates.dayTime.format(new Date(e.at))} · ${e.kind === "redeem" ? t.customer.card.claimed : t.customer.card.visit}${e.what ? ` · ${e.what}` : ""}${e.units ? ` · ${e.units > 0 ? "+" : ""}${e.units}` : ""}`;
 
   return wrap(
     <main className="mx-auto grid max-w-md gap-4 p-4 pb-12">
@@ -146,10 +146,11 @@ export function Counter({ shop, slug, person, managers, today }: { shop: string;
         <div className="min-w-0"><h2 className="text-3xl font-extrabold leading-tight">{view.customer}</h2><p>{card.phone}{view.tier && ` · ${view.tier}`}</p></div>
         <p className="text-right leading-none"><strong className="block text-6xl font-extrabold tabular-nums" data-testid="balance">{view.balance}</strong>{t.common.unit(view.kind, view.balance)}</p>
       </div>
-      {view.ready.map((r) => (
+      {/* Along the way, the last reward starts the card again, so earlier ones are given first. */}
+      {view.ready.filter((r) => !view.along || !r.spends || view.ready.length === 1).map((r) => (
         <div key={r.id} className="grid gap-2 bg-[#ffd52e] p-4">
           <p className="flex items-center gap-2 text-xl font-extrabold"><Icon name="gift" className="size-6" />{s.readyBanner(r.name)}</p>
-          <ConfirmButton look="solid" tone="normal" icon="gift" label={s.give(r.name)} title={s.giveTitle(r.name)} text={s.giveText(r.cost, view.kind)} confirm={s.give(r.name)} silent
+          <ConfirmButton look="solid" tone="normal" icon="gift" label={s.give(r.name)} title={s.giveTitle(r.name)} text={!view.along ? s.giveText(r.cost, view.kind) : r.spends ? s.giveLast(r.spends, view.kind) : s.giveKeep(view.kind)} confirm={s.give(r.name)} silent
             action={async () => {
               const res = await claimReward(view.id, r.id, key.current);
               if (!res.ok) return res;

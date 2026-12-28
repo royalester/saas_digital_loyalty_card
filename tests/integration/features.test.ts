@@ -38,7 +38,7 @@ const buy = async (s: Shop, form: Record<string, unknown>, now = NOW) => {
 };
 const reset = async () => {
   await db.delete(schema.planFeatures);
-  await db.insert(schema.planFeatures).values([["starter", "designs"], ["pro", "designs"], ["pro", "reviews"], ["pro", "levels"], ["pro", "export"]].map(([planId, k]) => ({ planId: planId!, featureKey: k as FeatureKey })));
+  await db.insert(schema.planFeatures).values([["starter", "designs"], ["pro", "designs"], ["pro", "reviews"], ["pro", "levels"], ["pro", "export"], ...["free", "starter", "pro"].flatMap((p) => ["along", "reminders", "details"].map((k) => [p, k]))].map(([planId, k]) => ({ planId: planId!, featureKey: k as FeatureKey })));
   await db.update(schema.features).set({ enabled: true });
   for (const k of ["reviews", "levels", "export"] as const) await db.update(schema.features).set({ sellable: true, priceCentavos: 9900 }).where(eq(schema.features.key, k));
 };
@@ -59,10 +59,10 @@ describe("who can use what", () => {
     ]).toEqual(["off", "blocked", "allowed", "plan", "addon", "locked"]);
   });
   it("starts with the agreed table, and a trial gets everything in Pro", async () => {
-    const s = await makeShop("cafe");
-    expect(await access(s)).toEqual({ designs: "plan", reviews: "plan", levels: "plan", export: "plan" });
-    expect(await access(await onPlan(s, "starter"))).toEqual({ designs: "plan", reviews: "locked", levels: "locked", export: "locked" });
-    expect(await access(await onPlan(s, "free"))).toEqual({ designs: "locked", reviews: "locked", levels: "locked", export: "locked" });
+    const s = await makeShop("cafe"), everyone = { along: "plan", reminders: "plan", details: "plan" };
+    expect(await access(s)).toEqual({ designs: "plan", reviews: "plan", levels: "plan", export: "plan", ...everyone });
+    expect(await access(await onPlan(s, "starter"))).toEqual({ designs: "plan", reviews: "locked", levels: "locked", export: "locked", ...everyone });
+    expect(await access(await onPlan(s, "free"))).toEqual({ designs: "locked", reviews: "locked", levels: "locked", export: "locked", ...everyone });
     const plans = (await offer.catalogue()).plans.map((p) => [p.id, p.priceCentavos, p.maxMembers, p.maxStaff]);
     expect(plans).toEqual([["free", 0, 50, 2], ["starter", 39_900, 500, 5], ["pro", 79_900, null, null]]);
   });
@@ -192,7 +192,7 @@ describe("prices", () => {
 
 describe("admin settings", () => {
   it("counts the shops a change affects before saving, and logs the change", async () => {
-    const s = await onPlan(await makeShop("cafe"), "pro"), form = await planForm("pro", { features: ["designs", "levels", "export"] });
+    const s = await onPlan(await makeShop("cafe"), "pro"), form = await planForm("pro", { features: ["designs", "levels", "export", "along", "reminders", "details"] });
     const pro = (await offer.catalogue()).features.find((f) => f.key === "reviews")!;
     const impact = await offer.planImpact("pro", form);
     expect(impact.lose).toEqual([{ key: "reviews", n: expect.any(Number) }]);

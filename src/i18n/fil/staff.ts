@@ -32,6 +32,8 @@ export const staff: typeof en = {
   give: (reward) => `Ibigay ang ${reward}`,
   giveTitle: (reward) => `Ibigay ang ${reward}?`,
   giveText: (cost, kind) => `Gagamitin nito ang ${cost} ${kind} mula sa card.`,
+  giveKeep: (kind) => `Hindi mababawasan ang ${kind} sa card.`,
+  giveLast: (cost, kind) => `Gagamitin nito ang ${cost} ${kind} at magsisimula ulit ang card.`,
   given: (reward) => `Naibigay ang ${reward}`,
   added: (n, kind, name) => `Nadagdagan si ${name} ng ${n} ${kind}`,
   balanceNow: (kind) => `${kind === "points" ? "Points" : "Stamps"} ngayon`,

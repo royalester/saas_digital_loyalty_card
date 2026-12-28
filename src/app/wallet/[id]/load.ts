@@ -6,6 +6,7 @@ import { withWallet } from "@/db/with-tenant";
 import { localPhone } from "@/lib/phone";
 import { currentWallet } from "@/lib/session";
 import { signCard } from "@/lib/tokens";
+import { cardExtras } from "@/modules/tenants/info";
 import { getCard } from "@/modules/loyalty/queries";
 import { myReview } from "@/modules/reviews/service";
 import { toCardView } from "@/themes/view";
@@ -36,4 +37,11 @@ export async function loadReview(id: string) {
   const wallet = await currentWallet();
   if (!wallet || !z.uuid().safeParse(id).success) return null;
   return myReview(wallet, id).catch(() => null);
+}
+
+/** The shop's details, and a friendly note when the customer has been away. */
+export async function loadExtras(id: string) {
+  const wallet = await currentWallet();
+  if (!wallet || !z.uuid().safeParse(id).success) return null;
+  return withWallet(wallet, (tx) => cardExtras(tx, id));
 }

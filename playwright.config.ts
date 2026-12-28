@@ -19,6 +19,8 @@ export default defineConfig({
     // Uses every feature on every plan, once the sample shops are free.
     { name: "audit", testMatch: "audit.test.ts", dependencies: ["admin", "everyone"] },
     // Changes plans and prices for every shop, so it runs last.
-    { name: "features", testMatch: "features.test.ts", dependencies: ["audit"] }],
+    { name: "features", testMatch: "features.test.ts", dependencies: ["audit"] },
+    // The laundry with rewards at the 5th and 10th visit. Turns features off for a moment, so it runs alone.
+    { name: "laundry", testMatch: "laundry.test.ts", dependencies: ["features"] }],
   webServer: { command: `pnpm exec tsx tests/e2e/prepare.ts && pnpm exec next start -p ${port}`, url: env.APP_URL, env, timeout: 90_000, reuseExistingServer: false },
 });

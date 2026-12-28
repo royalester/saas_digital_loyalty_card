@@ -56,3 +56,32 @@ export function unitsToExpire(entries: Lot[], now: Date): number {
   }
   return Math.max(0, due - used);
 }
+
+export type RewardState<T> = T & { state: "ready" | "claimed" | "waiting"; /** Stamps taken off the card when it's given. */ spends: number };
+/**
+ * What the card can claim now. `rewards` runs from cheapest to most expensive.
+ * Normally each reward uses up its cost. "Along the way", the earlier ones are free stops claimed once per round,
+ * and the last one takes its cost off and starts the next round.
+ */
+export function rewardStates<T extends { id: string; cost: number }>(rewards: T[], balance: number, along: boolean, claimed: string[]): RewardState<T>[] {
+  return rewards.map((r, i) => {
+    const stop = along && i < rewards.length - 1;
+    return { ...r, spends: stop ? 0 : r.cost, state: stop && claimed.includes(r.id) ? "claimed" : r.cost <= balance ? "ready" : "waiting" };
+  });
+}
+
+type Step = Omit<Lot, "expiresAt"> & { rewardId: string | null; createdAt: Date };
+/** Rewards given in the card's current round. A reward that used stamps ends the round, and so does running out through expiry. */
+export function claimedNow(entries: Step[]): string[] {
+  const reversed = new Set(entries.map((e) => e.reversesId).filter(Boolean));
+  // Expiry is saved with the same time as the visit that follows it.
+  const turn = { expire: 0, earn: 1, redeem: 2, reverse: 3 };
+  let claimed: string[] = [], held = 0;
+  for (const e of [...entries].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || turn[a.kind] - turn[b.kind])) {
+    if (e.kind === "reverse" || reversed.has(e.id)) continue;
+    held += e.units;
+    if (e.kind === "redeem") claimed = e.units === 0 && e.rewardId ? [...claimed, e.rewardId] : [];
+    else if (e.kind === "expire" && held <= 0) claimed = [];
+  }
+  return claimed;
+}

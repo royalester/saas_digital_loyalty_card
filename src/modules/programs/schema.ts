@@ -7,6 +7,8 @@ const limits = {
   /** Shortest time between two earns on one card. 0 = no limit. */
   minMinutesBetween: z.number().int().min(0).max(10_080).default(0),
   expiryDays: z.number().int().min(1).max(3650).nullable().default(null),
+  /** Rewards along the way: only the last one uses up stamps and starts the card again. See rewardStates. */
+  along: z.boolean().default(false),
 };
 
 export const programConfig = z.discriminatedUnion("type", [
